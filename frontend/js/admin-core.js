@@ -417,6 +417,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('openAddProductBtn').addEventListener('click', openAddProductModal);
   document.getElementById('cancelAddProduct').addEventListener('click', closeAddProductModal);
   if (typeof setupGameFilter === 'function') setupGameFilter();
+  if (typeof setupStores === 'function') setupStores();
   if (typeof setupNtePaste === 'function') setupNtePaste();
 
   document.getElementById('confirmAddStock').addEventListener('click', confirmAddStock);

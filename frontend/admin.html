@@ -184,6 +184,7 @@
             <button class="sub-tab owner-only" data-settab="admins">แอดมิน</button>
             <button class="sub-tab owner-only" data-settab="commission">ค่า Com</button>
             <button class="sub-tab owner-only" data-settab="discord">Discord</button>
+            <button class="sub-tab owner-only" data-settab="stores">ร้านค้า</button>
           </div>
 
           <!-- BAN LIST -->
@@ -277,6 +278,77 @@
             <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">
               <button class="btn-secondary" id="addTierBtn" style="width:auto;padding:8px 16px;">+ เพิ่มขั้น</button>
               <button class="btn-primary" id="saveTiersBtn" style="width:auto;padding:8px 24px;">บันทึก</button>
+            </div>
+          </div>
+
+          <!-- ร้านค้า (owner only) — เปิดร้านใหม่ / แก้ไข / เปิด-ปิดร้าน -->
+          <div class="settings-card settings-sub" id="storesCard">
+            <div class="coupon-section-header">
+              <div>
+                <h2 class="coupon-section-title">ร้านค้า</h2>
+                <p class="coupon-section-desc">เปิดร้านสำหรับเกมใหม่ได้เอง ร้านใหม่เริ่มเป็นร่าง ดูตัวอย่างได้ก่อนเปิดให้ลูกค้าเห็น</p>
+              </div>
+              <button class="btn-primary" id="openStoreFormBtn" style="width:auto; padding:10px 20px; white-space:nowrap;">+ เปิดร้านใหม่</button>
+            </div>
+
+            <form class="store-form" id="storeForm" hidden onsubmit="return false;">
+              <h3 class="store-form-title" id="storeFormTitle">เปิดร้านใหม่</h3>
+              <div class="store-form-grid">
+                <div class="store-form-fields">
+                  <div class="form-group">
+                    <label for="storeName">ชื่อเกม</label>
+                    <input type="text" id="storeName" maxlength="60" placeholder="เช่น Blue Archive" autocomplete="off" />
+                    <p class="field-error" id="storeNameError"></p>
+                  </div>
+                  <div class="form-group">
+                    <label for="storeShortName">ชื่อย่อ (ป้ายร้าน ไม่เกิน 5 ตัว)</label>
+                    <input type="text" id="storeShortName" maxlength="5" placeholder="เช่น BA" autocomplete="off" />
+                    <p class="field-error" id="storeShortError"></p>
+                  </div>
+                  <div class="form-group">
+                    <label for="storeSlug">ลิงก์ร้าน</label>
+                    <div class="store-slug-row"><span aria-hidden="true">/</span><input type="text" id="storeSlug" maxlength="31" placeholder="blue-archive" autocomplete="off" inputmode="url" aria-describedby="storeSlugHint" /></div>
+                    <p class="store-hint" id="storeSlugHint">ตั้งแล้วเปลี่ยนภายหลังไม่ได้</p>
+                    <p class="field-error" id="storeSlugError"></p>
+                  </div>
+                  <fieldset class="form-group store-type-group">
+                    <legend>รูปแบบร้าน</legend>
+                    <label class="store-type-option"><input type="radio" name="storeType" value="item" checked /> <span><strong>ขายไอเทม</strong> มี stock, ตะกร้า, คูปอง (แบบ TalesRunner)</span></label>
+                    <label class="store-type-option"><input type="radio" name="storeType" value="account" /> <span><strong>ขายไอดี</strong> ไอดีละชิ้นเดียว ลูกค้าจองได้ทีละไอดี (แบบ NTE)</span></label>
+                    <p class="field-error" id="storeTypeError"></p>
+                  </fieldset>
+                  <div class="form-group">
+                    <label for="storeAccent">สีหลักของร้าน</label>
+                    <input type="color" id="storeAccent" value="#ff69b4" class="store-color-input" />
+                    <p class="store-warn" id="storeAccentWarn" role="status"></p>
+                    <p class="field-error" id="storeAccentError"></p>
+                  </div>
+                  <div class="form-group">
+                    <label for="storeTagline">คำโปรยบนหน้าแรก (ไม่ใส่ก็ได้)</label>
+                    <input type="text" id="storeTagline" maxlength="80" placeholder="เช่น ไอดีเริ่มต้นพร้อมเพชร" autocomplete="off" />
+                    <p class="field-error" id="storeTaglineError"></p>
+                  </div>
+                </div>
+                <div class="store-preview" id="storePreview" aria-label="ตัวอย่างการ์ดร้านบนหน้าแรก">
+                  <p class="store-hint">ตัวอย่างบนหน้าแรก</p>
+                  <div class="store-preview-card">
+                    <span class="store-badge" id="storePreviewBadge">NEW</span>
+                    <div>
+                      <div class="store-name" id="storePreviewName">ชื่อเกม</div>
+                      <div class="store-meta" id="storePreviewTagline"></div>
+                    </div>
+                  </div>
+                  <p class="store-hint store-preview-url" id="storePreviewUrl"></p>
+                </div>
+              </div>
+              <div class="store-form-actions">
+                <button type="button" class="btn-secondary" id="cancelStoreBtn">ยกเลิก</button>
+                <button type="button" class="btn-primary" id="saveStoreBtn">บันทึกเป็นร่าง</button>
+              </div>
+            </form>
+
+            <div class="store-list" id="storeList">
+              <p class="store-empty">กำลังโหลด...</p>
             </div>
           </div>
 
@@ -779,5 +851,6 @@
     <script src="js/admin-orders.js"></script>
     <script src="js/admin-products.js"></script>
     <script src="js/admin-settings.js"></script>
+    <script src="js/admin-stores.js"></script>
   </body>
 </html>

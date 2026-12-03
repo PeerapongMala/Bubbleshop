@@ -3521,3 +3521,137 @@ body {
   width: 60px;
   text-align: center;
 }
+
+/* ============ ADMIN: ร้านค้า (เปิดร้านใหม่) ============ */
+.store-form {
+  margin: 0 0 20px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.2);
+}
+.store-form[hidden],
+#openStoreFormBtn[hidden] { display: none; }
+.store-form-title { margin: 0 0 16px; font-size: 1.05rem; }
+.store-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 24px;
+  align-items: start;
+}
+.store-form .form-group input[type="text"] { width: 100%; }
+.store-slug-row { display: flex; align-items: center; gap: 6px; }
+.store-slug-row span { color: #c9c9d6; font-weight: 600; }
+.store-slug-row input:disabled { opacity: 0.6; cursor: not-allowed; }
+.store-hint { margin: 4px 0 0; font-size: 12px; color: #b4b4c4; }
+.store-warn { margin: 6px 0 0; font-size: 13px; color: #ffd166; }
+.store-warn:empty { display: none; }
+.store-type-group { border: 0; padding: 0; margin: 0 0 15px; }
+.store-type-group legend { margin-bottom: 8px; font-size: 14px; color: #ddd; }
+.store-type-option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #d6d6e2;
+}
+.store-type-option:has(input:checked) {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+.store-type-option:has(input:disabled) { cursor: not-allowed; opacity: 0.7; }
+.store-type-option input { margin-top: 3px; accent-color: var(--accent); }
+.store-type-option strong { color: #fff; margin-right: 4px; }
+.store-color-input {
+  width: 64px;
+  height: 44px;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+.store-preview { position: sticky; top: 16px; }
+.store-preview-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--store-accent, #ff69b4) 40%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--store-accent, #ff69b4) 14%, #0a0a1a), #0a0a1a);
+}
+.store-preview-card .store-badge { background: var(--store-accent, #ff69b4); }
+.store-preview-url { word-break: break-all; }
+.store-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+.store-form-actions button { width: auto; min-height: 44px; padding: 0 22px; margin: 0; }
+
+.store-list { display: flex; flex-direction: column; gap: 10px; }
+.store-empty { text-align: center; color: #b4b4c4; padding: 20px; }
+.store-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "badge info status" "actions actions actions";
+  gap: 10px 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.store-row .store-badge { grid-area: badge; }
+.store-info { grid-area: info; min-width: 0; }
+.store-row .store-status { grid-area: status; }
+.store-actions { grid-area: actions; display: flex; flex-wrap: wrap; gap: 6px; }
+.store-actions .btn-table { min-height: 36px; display: inline-flex; align-items: center; text-decoration: none; }
+.store-badge {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #0a0a1a;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+.store-name { font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+.store-meta { font-size: 12px; color: #b4b4c4; overflow-wrap: anywhere; }
+.store-status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+}
+.store-status-open { color: #57ff9a; }
+.store-status-draft { color: #ffd166; }
+.store-status-closed { color: #ff8a9a; }
+
+@media (max-width: 768px) {
+  .store-form-grid { grid-template-columns: 1fr; }
+  .store-preview { position: static; }
+}
+/* กัน style input กลางของ admin (width:100%) ทับ radio / color ในฟอร์มร้าน */
+.store-form .store-type-option input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.store-form .form-group input.store-color-input {
+  width: 64px;
+  height: 44px;
+  padding: 2px;
+}
