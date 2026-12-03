@@ -89,6 +89,13 @@ let adminPayMode = 'both'; // 'both' | 'pay_only' | 'order_only'
 let currentCategory = 'all';
 let categoriesList = []; // { id, name, order }
 
+// Game-aware: detect which game this shop page belongs to
+const currentGame = typeof detectCurrentGame === 'function' ? detectCurrentGame() : 'talesrunner';
+const currentGameConfig = typeof getGameConfig === 'function' ? getGameConfig(currentGame) : null;
+
+// Apply theme on load
+if (typeof applyGameTheme === 'function') applyGameTheme(currentGame);
+
 // Payment & Coupon State
 let currentPromptPay = "0834405857"; // เปลี่ยนเบอร์พร้อมเพย์รับเงินตรงนี้
 let appliedCoupon = null;
@@ -131,7 +138,8 @@ function processItemsSnapshot(snapshot) {
       if ((Number(d.stock) || 0) < 0) d.stock = 0; // safety net: ไม่แสดง stock ติดลบ
       return d;
     })
-    .filter((item) => item.active !== false);
+    .filter((item) => item.active !== false)
+    .filter((item) => (item.game || 'talesrunner') === currentGame); // game-aware filter
   items.sort((a, b) => {
     const aAvail = typeof getAvailableStock === "function" ? getAvailableStock(a) : Number(a.stock) || 0;
     const bAvail = typeof getAvailableStock === "function" ? getAvailableStock(b) : Number(b.stock) || 0;

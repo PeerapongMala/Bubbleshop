@@ -11,7 +11,11 @@
       "fix-pending.html",
       "fix-soldcount.html",
       "tool-delivery-report.html",
+      "index-backup.html",
+      "index-nte.html",
       "MEMORY.md",
+      "CLAUDE.md",
+      "README.md",
       "package.json",
       "package-lock.json",
       "playwright.config.js",
@@ -23,6 +27,10 @@
       "image*.png",
       "**/.*",
       "**/node_modules/**"
+    ],
+    "rewrites": [
+      { "source": "/talesrunner", "destination": "/talesrunner/index.html" },
+      { "source": "/nte", "destination": "/nte/index.html" }
     ],
     "headers": [
       {

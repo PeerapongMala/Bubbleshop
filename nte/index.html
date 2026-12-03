@@ -6,17 +6,17 @@
 
   <title>BubbleShop | NTE Accounts</title>
 
-  <link rel="icon" type="image/png" href="pic/jin-arc-trace.png" />
+  <link rel="icon" type="image/png" href="/pic/jin-arc-trace.png" />
 
   <link
     href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/style-nte.css" />
+  <link rel="stylesheet" href="/css/style-nte.css" />
 </head>
 
-<body>
+<body data-game="nte">
   <header class="header">
     <div class="brand">
       <div class="brand-mark">NTE</div>
@@ -80,7 +80,7 @@
             rel="noopener"
             class="credit-img-link"
           >
-            <img src="pic/credit.jpg" alt="เครดิตร้าน" />
+            <img src="/pic/credit.jpg" alt="เครดิตร้าน" />
             <span>คลิกเพื่อดูเครดิตร้าน</span>
           </a>
 
@@ -102,6 +102,26 @@
         </section>
       </aside>
     </section>
+
+    <section id="shopClosedBanner" class="empty" style="display: none;">
+      <div style="font-size:1.3em;margin-bottom:8px;">ร้านปิดชั่วคราว</div>
+      <div id="closeReasonText" style="color:var(--muted);"></div>
+    </section>
+
+    <div class="toolbar" id="toolbar">
+      <input
+        class="search-input"
+        id="searchInput"
+        type="text"
+        placeholder="ค้นหาไอดี... (ชื่อ, tag, หมายเหตุ)"
+      />
+      <div class="filters">
+        <button class="filter-btn active" data-filter="all">ทั้งหมด</button>
+        <button class="filter-btn" data-filter="available">พร้อมขาย</button>
+        <button class="filter-btn" data-filter="reserved">จองแล้ว</button>
+        <button class="filter-btn" data-filter="sold">ขายแล้ว</button>
+      </div>
+    </div>
 
     <section class="shop-content">
       <section id="accountGrid" class="grid"></section>
@@ -188,15 +208,14 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
-  <script src="js/firebase-config.js"></script>
+  <script src="/js/firebase-config.js"></script>
+  <script src="/js/shop-fingerprint.js"></script>
 
   <script>
     "use strict";
 
-    const USE_MOCK_DATA = true;
-
-    const COLLECTION_ACCOUNTS = "nte_accounts";
-    const COLLECTION_ORDERS = "nte_orders";
+    const COLLECTION_ITEMS = "items";
+    const COLLECTION_ORDERS = "orders";
 
     const fallbackImage =
       "data:image/svg+xml;charset=UTF-8," +
@@ -209,124 +228,27 @@
               <stop offset="1" stop-color="#54e7ff"/>
             </linearGradient>
           </defs>
-
           <rect width="960" height="540" fill="#10101c"/>
           <circle cx="160" cy="80" r="180" fill="#ff5fb7" opacity="0.25"/>
           <circle cx="820" cy="120" r="220" fill="#54e7ff" opacity="0.22"/>
-
-          <text
-            x="50%"
-            y="46%"
-            dominant-baseline="middle"
-            text-anchor="middle"
-            font-family="Arial"
-            font-size="72"
-            font-weight="900"
-            fill="url(#g)"
-          >
-            NTE
-          </text>
-
-          <text
-            x="50%"
-            y="58%"
-            dominant-baseline="middle"
-            text-anchor="middle"
-            font-family="Arial"
-            font-size="28"
-            fill="#ffffff"
-            opacity="0.75"
-          >
-            Neverness to Everness Account
-          </text>
+          <text x="50%" y="46%" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="72" font-weight="900" fill="url(#g)">NTE</text>
+          <text x="50%" y="58%" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="28" fill="#ffffff" opacity="0.75">Neverness to Everness Account</text>
         </svg>
       `);
 
-    const mockAccounts = [
-      {
-        id: "mock-nte-001",
-        title: "NTE Starter Account #001",
-        price: 590,
-        images: [
-          "pic/nte-account-01.jpg",
-          "pic/nte-account-01-2.jpg",
-          "pic/nte-account-01-3.jpg"
-        ],
-        server: "Asia",
-        loginType: "Email",
-        level: "12",
-        guarantee: "ประกัน 7 วัน",
-        status: "available",
-        note: "ไอดีเริ่มต้น เหมาะสำหรับคนอยากเริ่มเล่น มีของพื้นฐานครบ พร้อมรับไปเล่นต่อได้เลย",
-        tags: ["Starter", "ราคาดี", "พร้อมเล่น"],
-        visible: true,
-        sort: 1,
-        createdMs: Date.now()
-      },
-      {
-        id: "mock-nte-002",
-        title: "NTE Mid Account #002",
-        price: 1290,
-        images: [
-          "pic/nte-account-02.jpg",
-          "pic/nte-account-02-2.jpg",
-          "pic/nte-account-02-3.jpg"
-        ],
-        server: "Asia",
-        loginType: "Email",
-        level: "28",
-        guarantee: "ประกัน 7 วัน",
-        status: "available",
-        note: "ไอดีกลาง มีทรัพยากรสะสมพอสมควร เหมาะสำหรับเล่นต่อแบบไม่ต้องเริ่มใหม่",
-        tags: ["Mid", "ของเยอะ", "คุ้ม"],
-        visible: true,
-        sort: 2,
-        createdMs: Date.now() - 1000
-      },
-      {
-        id: "mock-nte-003",
-        title: "NTE Premium Account #003",
-        price: 2990,
-        images: [
-          "pic/nte-account-03.jpg",
-          "pic/nte-account-03-2.jpg"
-        ],
-        server: "Asia",
-        loginType: "Email",
-        level: "45",
-        guarantee: "ประกัน 14 วัน",
-        status: "available",
-        note: "ไอดีพรีเมียม มีตัวและของสะสมเยอะ เหมาะกับคนอยากเริ่มแบบแน่น ๆ",
-        tags: ["Premium", "ตัวเยอะ", "ประกันยาว"],
-        visible: true,
-        sort: 3,
-        createdMs: Date.now() - 2000
-      },
-      {
-        id: "mock-nte-004",
-        title: "NTE Sold Account #004",
-        price: 890,
-        images: [
-          "pic/nte-account-04.jpg"
-        ],
-        server: "Asia",
-        loginType: "Email",
-        level: "20",
-        guarantee: "ขายแล้ว",
-        status: "sold",
-        note: "ตัวอย่างรายการที่ขายแล้ว ใช้สำหรับแสดงสถานะสินค้า",
-        tags: ["Sold"],
-        visible: true,
-        sort: 4,
-        createdMs: Date.now() - 3000
-      }
-    ];
+    let toastTimer = null;
+    let shopOpen = true;
+    let closeReason = "";
+    let currentFilter = "all";
+    let searchQuery = "";
 
     const state = {
       accounts: [],
+      allAccounts: [],
       selected: null,
       unsubscribe: null,
-      currentImageIndex: 0
+      currentImageIndex: 0,
+      soldCount: 0
     };
 
     const el = {
@@ -350,18 +272,18 @@
 
       cancelBtn: document.getElementById("cancelBtn"),
       submitBtn: document.getElementById("submitBtn"),
-      toast: document.getElementById("toast")
+      toast: document.getElementById("toast"),
+      shopClosedBanner: document.getElementById("shopClosedBanner"),
+      closeReasonText: document.getElementById("closeReasonText"),
+      searchInput: document.getElementById("searchInput"),
+      toolbar: document.getElementById("toolbar")
     };
 
-    const db = getFirestoreInstance();
+    const nteDb = getFirestoreInstance();
 
     boot();
 
     function getFirestoreInstance() {
-      if (USE_MOCK_DATA) {
-        return null;
-      }
-
       if (!window.firebase || !firebase.apps || firebase.apps.length === 0) {
         showToast("ไม่พบ Firebase app กรุณาตรวจสอบไฟล์ js/firebase-config.js");
         throw new Error("Firebase app is not initialized.");
@@ -372,19 +294,8 @@
 
     function boot() {
       bindEvents();
-
-      if (USE_MOCK_DATA) {
-        state.accounts = mockAccounts
-          .map((account) => normalizeAccount(account.id, account))
-          .filter((account) => account.visible !== false)
-          .sort(sortAccounts);
-
-        render();
-        showToast("กำลังแสดงข้อมูล mock สำหรับทดสอบหน้าเว็บ");
-        return;
-      }
-
       listenAccounts();
+      listenShopStatus();
     }
 
     function bindEvents() {
@@ -400,6 +311,20 @@
       el.nextImageBtn.addEventListener("click", showNextImage);
 
       el.submitBtn.addEventListener("click", submitOrder);
+
+      el.searchInput.addEventListener("input", () => {
+        searchQuery = el.searchInput.value.trim().toLowerCase();
+        applyFilters();
+      });
+
+      document.querySelectorAll(".filter-btn[data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".filter-btn[data-filter]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          currentFilter = btn.dataset.filter;
+          applyFilters();
+        });
+      });
 
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
@@ -422,20 +347,44 @@
     }
 
     function listenAccounts() {
-      state.unsubscribe = db.collection(COLLECTION_ACCOUNTS).onSnapshot(
-        (snapshot) => {
-          state.accounts = snapshot.docs
-            .map((doc) => normalizeAccount(doc.id, doc.data()))
-            .filter((account) => account.visible !== false)
-            .sort(sortAccounts);
+      state.unsubscribe = nteDb.collection(COLLECTION_ITEMS)
+        .where("game", "==", "nte")
+        .onSnapshot(
+          (snapshot) => {
+            state.allAccounts = snapshot.docs
+              .map((doc) => normalizeAccount(doc.id, doc.data()))
+              .filter((account) => account.visible !== false)
+              .sort(sortAccounts);
 
-          render();
-        },
-        (error) => {
-          console.error(error);
-          showToast("โหลดข้อมูลไอดีไม่สำเร็จ กรุณาตรวจสอบ Firestore Rules หรือ collection nte_accounts");
-        }
-      );
+            state.soldCount = state.allAccounts.filter((a) => a.status === "sold").length;
+            applyFilters();
+          },
+          (error) => {
+            console.error(error);
+            showToast("โหลดข้อมูลไอดีไม่สำเร็จ กรุณาตรวจสอบ Firestore Rules");
+          }
+        );
+    }
+
+    function applyFilters() {
+      let list = state.allAccounts;
+
+      if (currentFilter !== "all") {
+        list = list.filter((a) => a.status === currentFilter);
+      }
+
+      if (searchQuery) {
+        list = list.filter((a) => {
+          const haystack = [
+            a.title, a.note, a.storyChapter, a.createdBy,
+            ...a.tags
+          ].join(" ").toLowerCase();
+          return haystack.includes(searchQuery);
+        });
+      }
+
+      state.accounts = list;
+      render();
     }
 
     function normalizeAccount(id, data) {
@@ -460,21 +409,29 @@
         images = [fallbackImage];
       }
 
+      // Map admin NTE fields → display fields
+      const status = String(data.accountStatus || data.status || "available").toLowerCase();
+
       return {
         id,
-        title: String(data.title || "NTE Account"),
+        title: String(data.title || data.name || "NTE Account"),
         price: Number(data.price || 0),
         images,
         image: images[0],
+        diamonds: Number(data.diamonds || 0),
+        rateUpPulls: Number(data.rateUpPulls || 0),
+        normalPulls: Number(data.normalPulls || 0),
+        storyChapter: String(data.storyChapter || "-"),
         server: String(data.server || "-"),
         loginType: String(data.loginType || data.platform || "-"),
         level: String(data.level || "-"),
         guarantee: String(data.guarantee || "สอบถามแอดมิน"),
-        status: String(data.status || "available").toLowerCase(),
+        status,
         note: String(data.note || data.description || ""),
+        createdBy: String(data.createdBy || ""),
         tags,
-        visible: data.visible !== false,
-        sort: Number(data.sort),
+        visible: data.visible !== false && data.active !== false,
+        sort: Number(data.sort || data.sortOrder || 999999),
         createdMs:
           data.createdAt && typeof data.createdAt.toMillis === "function"
             ? data.createdAt.toMillis()
@@ -547,23 +504,23 @@
 
             <div class="meta">
               <div class="meta-item">
-                <span>เซิร์ฟ / โซน</span>
-                <strong>${escapeHtml(account.server)}</strong>
+                <span>เพชร</span>
+                <strong>${account.diamonds.toLocaleString()}</strong>
               </div>
 
               <div class="meta-item">
-                <span>Login</span>
-                <strong>${escapeHtml(account.loginType)}</strong>
+                <span>ตู้เรท (กิจ)</span>
+                <strong>${account.rateUpPulls.toLocaleString()} ครั้ง</strong>
               </div>
 
               <div class="meta-item">
-                <span>เลเวล</span>
-                <strong>${escapeHtml(account.level)}</strong>
+                <span>ตู้ธรรมดา</span>
+                <strong>${account.normalPulls.toLocaleString()} ครั้ง</strong>
               </div>
 
               <div class="meta-item">
-                <span>ประกัน</span>
-                <strong>${escapeHtml(account.guarantee)}</strong>
+                <span>เนื้อเรื่อง</span>
+                <strong>${escapeHtml(account.storyChapter)}</strong>
               </div>
             </div>
 
@@ -600,11 +557,9 @@
     }
 
     function updateStats() {
-      const total = state.accounts.length;
-      const sold = state.accounts.filter((item) => item.status === "sold").length;
-
+      const total = state.allAccounts.length;
       el.total.textContent = total;
-      el.sold.textContent = sold;
+      el.sold.textContent = state.soldCount;
     }
 
     function updateModalGallery() {
@@ -670,23 +625,23 @@
 
         <div class="detail-grid">
           <div>
-            <span>เซิร์ฟ / โซน</span>
-            <strong>${escapeHtml(account.server)}</strong>
+            <span>เพชร</span>
+            <strong>${account.diamonds.toLocaleString()}</strong>
           </div>
 
           <div>
-            <span>Login</span>
-            <strong>${escapeHtml(account.loginType)}</strong>
+            <span>ตู้เรท (กิจ)</span>
+            <strong>${account.rateUpPulls.toLocaleString()} ครั้ง</strong>
           </div>
 
           <div>
-            <span>เลเวล</span>
-            <strong>${escapeHtml(account.level)}</strong>
+            <span>ตู้ธรรมดา</span>
+            <strong>${account.normalPulls.toLocaleString()} ครั้ง</strong>
           </div>
 
           <div>
-            <span>ประกัน</span>
-            <strong>${escapeHtml(account.guarantee)}</strong>
+            <span>เนื้อเรื่อง</span>
+            <strong>${escapeHtml(account.storyChapter)}</strong>
           </div>
         </div>
 
@@ -763,31 +718,30 @@
         return;
       }
 
-      el.submitBtn.disabled = true;
-      el.submitBtn.textContent = "กำลังจอง...";
-
-      if (USE_MOCK_DATA) {
-        const selectedIndex = state.accounts.findIndex((item) => item.id === account.id);
-
-        if (selectedIndex !== -1) {
-          state.accounts[selectedIndex] = {
-            ...state.accounts[selectedIndex],
-            status: "reserved"
-          };
-        }
-
-        closeModal();
-        render();
-        showToast("Mock: จองสำเร็จแล้ว ✔️");
+      if (!shopOpen) {
+        showToast("ร้านปิดชั่วคราว ไม่สามารถจองได้");
         return;
       }
 
-      const accountRef = db.collection(COLLECTION_ACCOUNTS).doc(account.id);
-      const orderRef = db.collection(COLLECTION_ORDERS).doc();
+      el.submitBtn.disabled = true;
+      el.submitBtn.textContent = "กำลังจอง...";
+
+      if (typeof checkFingerprintLimit === "function") {
+        const fpCheck = await checkFingerprintLimit();
+        if (fpCheck.blocked) {
+          showToast(fpCheck.reason);
+          el.submitBtn.disabled = false;
+          el.submitBtn.textContent = "จองไอดีนี้";
+          return;
+        }
+      }
+
+      const accountRef = nteDb.collection(COLLECTION_ITEMS).doc(account.id);
+      const orderRef = nteDb.collection(COLLECTION_ORDERS).doc();
       const serverTimestamp = firebase.firestore.FieldValue.serverTimestamp();
 
       try {
-        await db.runTransaction(async (transaction) => {
+        await nteDb.runTransaction(async (transaction) => {
           const accountSnap = await transaction.get(accountRef);
 
           if (!accountSnap.exists) {
@@ -795,36 +749,39 @@
           }
 
           const fresh = accountSnap.data();
-          const freshStatus = String(fresh.status || "available").toLowerCase();
+          const freshStatus = String(fresh.accountStatus || fresh.status || "available").toLowerCase();
 
           if (freshStatus !== "available") {
             throw new Error("ไอดีนี้ถูกจองหรือขายไปแล้ว");
           }
 
           transaction.update(accountRef, {
-            status: "reserved",
-            reservedAt: serverTimestamp,
-            reservedBy: fb
+            accountStatus: "reserved"
           });
 
           transaction.set(orderRef, {
+            game: "nte",
             type: "nte_account",
             accountId: account.id,
-            accountTitle: fresh.title || account.title,
-            price: Number(fresh.price || account.price || 0),
-            fb,
-            contact,
+            facebook: fb,
+            characterName: contact,
+            items: [{ itemId: account.id, name: account.title, price: account.price, qty: 1 }],
+            totalPrice: account.price,
             note,
             status: "pending",
-            createdAt: serverTimestamp,
-            userAgent: navigator.userAgent.slice(0, 300)
+            _hp: "",
+            createdAt: serverTimestamp
           });
         });
+
+        if (typeof recordFingerprintOrder === "function") {
+          recordFingerprintOrder();
+        }
 
         closeModal();
         render();
 
-        showToast("จองสำเร็จ! รอแอดมินติดต่อกลับทาง Facebook ได้เลยครับ ✔️");
+        showToast("จองสำเร็จ! รอแอดมินติดต่อกลับทาง Facebook ได้เลยครับ");
       } catch (error) {
         console.error(error);
 
@@ -833,6 +790,28 @@
         el.submitBtn.disabled = false;
         el.submitBtn.textContent = "จองไอดีนี้";
       }
+    }
+
+    function listenShopStatus() {
+      nteDb.collection("settings").doc("shop").onSnapshot(
+        (doc) => {
+          if (!doc.exists) { shopOpen = true; return; }
+          const data = doc.data();
+          if (data.shopState === "force_close") {
+            shopOpen = false;
+            closeReason = data.closeReason || "";
+          } else if (data.isOpen === false) {
+            shopOpen = false;
+            closeReason = data.closeReason || "";
+          } else {
+            shopOpen = true;
+            closeReason = "";
+          }
+          el.shopClosedBanner.style.display = shopOpen ? "none" : "block";
+          el.closeReasonText.textContent = closeReason ? "เหตุผล: " + closeReason : "";
+        },
+        () => {}
+      );
     }
 
     function getStatusText(status) {
@@ -864,8 +843,6 @@
     function escapeAttribute(value) {
       return escapeHtml(value).replaceAll("`", "&#096;");
     }
-
-    let toastTimer = null;
 
     function showToast(message) {
       if (!el.toast) {

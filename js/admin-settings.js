@@ -414,11 +414,18 @@ function loadOrders() {
 
   unsubOrders = pendingQuery.onSnapshot(
     snapshot => {
-      // ถ้ามี doc หายจาก pending (เปลี่ยนเป็น completed/cancelled) → re-fetch completed
-      const hasRemoved = snapshot.docChanges().some(c => c.type === 'removed');
+      const changes = snapshot.docChanges();
+      const hasAdded = changes.some(c => c.type === 'added');
+      const hasRemoved = changes.some(c => c.type === 'removed');
+
+      // order ใหม่เข้า → auto snapshot stock ไว้กันของหาย
+      if (hasAdded && typeof autoStockSnapshot === 'function') {
+        autoStockSnapshot('order_incoming');
+      }
+
       if (hasRemoved) {
         _lastPendingSnapshot = snapshot.docs;
-        loadCompletedOrders(); // async — จะ re-render พร้อม completed ใหม่
+        loadCompletedOrders();
       } else {
         renderCombined(snapshot.docs);
       }

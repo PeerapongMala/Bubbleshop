@@ -377,6 +377,7 @@ async function submitOrder() {
       // สร้าง order (ไม่เก็บ slip ใน order doc เพื่อลดขนาด document)
       const orderRef = db.collection("orders").doc();
       const orderData = {
+        game: typeof currentGame !== 'undefined' ? currentGame : 'talesrunner',
         facebook: fb,
         characterName: charName,
         items: orderItems,

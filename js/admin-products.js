@@ -1,3 +1,6 @@
+// ============ TOGGLE LOCK (ป้องกันกดซ้อน) ============
+const _toggleLock = new Set();
+
 // ============ GAME FILTER ============
 let currentGameFilter = 'talesrunner';
 let addProductGameType = 'talesrunner';
@@ -1061,7 +1064,7 @@ async function wipeAdminStock(adminName) {
 // ============ STOCK SNAPSHOT (BACKUP / RESTORE) ============
 async function saveStockSnapshot() {
   const yes = await showConfirm(
-    'บันทึก snapshot ของ stock + adminStock ทุกสินค้า?\n\nเก็บไว้ใน Firestore — โหลดกลับได้ทุกเมื่อ',
+    'บันทึก snapshot ของ stock + adminStock ทุกสินค้า?\n\nเก็บไว้ใน Firestore — โหลดกลับได้ทุกเมื่อ (โหลดทั้งหมดหรือรายแอดมิน)',
     'บันทึก Stock'
   );
   if (!yes) return;
@@ -1075,7 +1078,8 @@ async function saveStockSnapshot() {
       data[doc.id] = {
         name: d.name || '',
         stock: Number(d.stock) || 0,
-        adminStock: d.adminStock || {}
+        adminStock: d.adminStock || {},
+        adminClosedStock: d.adminClosedStock || {}
       };
     });
 
@@ -1116,7 +1120,8 @@ async function autoStockSnapshot(reason, orderId) {
       data[doc.id] = {
         name: d.name || '',
         stock: Number(d.stock) || 0,
-        adminStock: d.adminStock || {}
+        adminStock: d.adminStock || {},
+        adminClosedStock: d.adminClosedStock || {}
       };
     });
 
@@ -1179,14 +1184,18 @@ async function listStockSnapshots() {
     const rows = snap.docs.map(doc => {
       const d = doc.data();
       const date = d.createdAt ? d.createdAt.toDate().toLocaleString('th-TH') : d.label || '-';
+      const adminNames = _extractAdminNames(d.data || {});
+      const adminBadges = adminNames.map(n => `<span style="display:inline-block;padding:1px 6px;border-radius:4px;background:rgba(var(--primary-light-rgb),0.15);color:var(--primary-light);font-size:10px;margin:1px;">${escapeHtml(n)}</span>`).join('');
       return `
         <div class="snap-row" style="display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid #333;gap:8px;">
           <div style="flex:1;min-width:0;">
             <div style="font-weight:500;color:#e0b0ff;">${escapeHtml(d.label || date)}</div>
             <div style="font-size:11px;color:#aaa;">${d.itemCount || '?'} สินค้า · โดย ${escapeHtml(d.createdBy || '-')}</div>
+            ${adminBadges ? `<div style="margin-top:3px;">${adminBadges}</div>` : ''}
           </div>
-          <div style="display:flex;gap:6px;flex-shrink:0;">
-            <button class="btn-table secondary" data-action="restoreSnap" data-id="${doc.id}" style="font-size:11px;padding:4px 10px;">โหลดกลับ</button>
+          <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="btn-table secondary" data-action="restoreSnap" data-id="${doc.id}" style="font-size:11px;padding:4px 10px;">โหลดทั้งหมด</button>
+            <button class="btn-table secondary" data-action="restoreSnapAdmin" data-id="${doc.id}" data-admins="${escapeHtml(adminNames.join(','))}" style="font-size:11px;padding:4px 10px;border-color:#ff9800;color:#ff9800;">โหลดรายคน</button>
             <button class="btn-table" data-action="deleteSnap" data-id="${doc.id}" style="font-size:11px;padding:4px 8px;color:#ff4444;border-color:#ff4444;">ลบ</button>
           </div>
         </div>
@@ -1213,6 +1222,12 @@ async function listStockSnapshots() {
       if (restoreBtn) {
         overlay.remove();
         await restoreStockSnapshot(restoreBtn.dataset.id);
+        return;
+      }
+      const restoreAdminBtn = e.target.closest('[data-action="restoreSnapAdmin"]');
+      if (restoreAdminBtn) {
+        overlay.remove();
+        await restoreStockByAdmin(restoreAdminBtn.dataset.id, restoreAdminBtn.dataset.admins);
         return;
       }
       const deleteBtn = e.target.closest('[data-action="deleteSnap"]');
@@ -1258,12 +1273,16 @@ async function restoreStockSnapshot(snapshotId) {
     for (let i = 0; i < entries.length; i += 499) {
       const batch = db.batch();
       entries.slice(i, i + 499).forEach(([itemId, val]) => {
-        // ใช้ mergeFields แทน merge:true เพื่อเขียนทับ adminStock ทั้งก้อน
-        // (merge:true จะ deep-merge adminStock ทำให้ key เก่าไม่หายไป)
-        batch.set(db.collection('items').doc(itemId), {
+        const fields = ['stock', 'adminStock'];
+        const writeData = {
           stock: val.stock || 0,
           adminStock: val.adminStock || {}
-        }, { mergeFields: ['stock', 'adminStock'] });
+        };
+        if (val.adminClosedStock && Object.keys(val.adminClosedStock).length > 0) {
+          writeData.adminClosedStock = val.adminClosedStock;
+          fields.push('adminClosedStock');
+        }
+        batch.set(db.collection('items').doc(itemId), writeData, { mergeFields: fields });
       });
       await batch.commit();
     }
@@ -1275,6 +1294,128 @@ async function restoreStockSnapshot(snapshotId) {
   } catch (e) {
     showAlert('โหลดกลับไม่ได้: ' + e.message, 'ผิดพลาด');
   }
+}
+
+// ============ PER-ADMIN STOCK RESTORE ============
+function _extractAdminNames(snapData) {
+  const names = new Set();
+  for (const val of Object.values(snapData)) {
+    for (const n of Object.keys(val.adminStock || {})) names.add(n);
+    for (const n of Object.keys(val.adminClosedStock || {})) names.add(n);
+  }
+  return Array.from(names).sort();
+}
+
+async function restoreStockByAdmin(snapshotId, adminsCSV) {
+  const adminList = (adminsCSV || '').split(',').filter(Boolean);
+  if (!adminList.length) { showAlert('ไม่พบข้อมูลแอดมินใน snapshot นี้', 'ผิดพลาด'); return; }
+
+  const choices = adminList.map(n =>
+    `<label style="display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer;">
+      <input type="checkbox" value="${escapeHtml(n)}" style="width:18px;height:18px;" />
+      <span>${escapeHtml(n)}</span>
+    </label>`
+  ).join('');
+
+  let overlay = document.getElementById('adminRestoreOverlay');
+  if (overlay) overlay.remove();
+  overlay = document.createElement('div');
+  overlay.id = 'adminRestoreOverlay';
+  overlay.className = 'modal-overlay active';
+  overlay.style.zIndex = '10002';
+  overlay.innerHTML = `
+    <div class="modal" style="max-width:400px;">
+      <h2>เลือกแอดมินที่จะโหลด stock กลับ</h2>
+      <p style="color:#aaa;font-size:13px;">เฉพาะ stock ของแอดมินที่เลือกจะถูกเขียนทับ แอดมินอื่นไม่กระทบ</p>
+      <div id="adminCheckboxes" style="padding:8px 0;">${choices}</div>
+      <div class="modal-buttons" style="margin-top:12px;">
+        <button class="btn-secondary" id="adminRestoreCancel">ยกเลิก</button>
+        <button class="btn-table secondary" id="adminRestoreConfirm" style="border-color:#ff9800;color:#ff9800;">โหลดกลับ</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  overlay.querySelector('#adminRestoreCancel').addEventListener('click', () => overlay.remove());
+  overlay.querySelector('#adminRestoreConfirm').addEventListener('click', async () => {
+    const selected = Array.from(overlay.querySelectorAll('#adminCheckboxes input:checked')).map(cb => cb.value);
+    if (!selected.length) { showToast('กรุณาเลือกแอดมินอย่างน้อย 1 คน'); return; }
+
+    overlay.remove();
+
+    const yes = await showConfirm(
+      `โหลด stock กลับเฉพาะ: ${selected.join(', ')}\n\n` +
+      '• adminStock + adminClosedStock ของแอดมินที่เลือกจะถูกเขียนทับ\n' +
+      '• stock รวมจะคำนวณใหม่จาก adminStock ทั้งหมด',
+      'ยืนยันโหลดรายคน'
+    );
+    if (!yes) return;
+
+    try {
+      showToast('กำลังโหลดกลับ...');
+      const snapDoc = await db.collection('stock_snapshots').doc(snapshotId).get();
+      if (!snapDoc.exists) { showAlert('ไม่พบ snapshot', 'ผิดพลาด'); return; }
+
+      const snapData = snapDoc.data().data || {};
+      const selectedSet = new Set(selected);
+      let updateCount = 0;
+
+      for (let i = 0; i < Object.entries(snapData).length; i += 499) {
+        const batch = db.batch();
+        const entries = Object.entries(snapData).slice(i, i + 499);
+
+        for (const [itemId, snapVal] of entries) {
+          const itemRef = db.collection('items').doc(itemId);
+          const currentDoc = await itemRef.get();
+          if (!currentDoc.exists) continue;
+
+          const current = currentDoc.data();
+          const currentAdminStk = { ...(current.adminStock || {}) };
+          const currentClosedStk = { ...(current.adminClosedStock || {}) };
+
+          let changed = false;
+          for (const adminName of selectedSet) {
+            const snapAdminVal = (snapVal.adminStock || {})[adminName];
+            const snapClosedVal = (snapVal.adminClosedStock || {})[adminName];
+
+            if (snapAdminVal !== undefined) {
+              currentAdminStk[adminName] = snapAdminVal;
+              changed = true;
+            } else if (currentAdminStk[adminName] !== undefined) {
+              delete currentAdminStk[adminName];
+              changed = true;
+            }
+
+            if (snapClosedVal !== undefined) {
+              currentClosedStk[adminName] = snapClosedVal;
+              changed = true;
+            } else if (currentClosedStk[adminName] !== undefined) {
+              delete currentClosedStk[adminName];
+              changed = true;
+            }
+          }
+
+          if (changed) {
+            const newStock = Object.values(currentAdminStk).reduce((s, v) => s + (Number(v) || 0), 0);
+            batch.update(itemRef, {
+              stock: newStock,
+              adminStock: currentAdminStk,
+              adminClosedStock: currentClosedStk
+            });
+            updateCount++;
+          }
+        }
+        await batch.commit();
+      }
+
+      showAlert(
+        `โหลดกลับเสร็จ!\n\nอัปเดต ${updateCount} สินค้า\nเฉพาะ stock ของ: ${selected.join(', ')}`,
+        'โหลด Stock รายคนสำเร็จ'
+      );
+    } catch (e) {
+      showAlert('โหลดกลับไม่ได้: ' + e.message, 'ผิดพลาด');
+    }
+  });
 }
 
 // ============ IMAGE UPLOAD HELPERS ============
@@ -1615,6 +1756,8 @@ async function toggleShareExternal(itemId, currentShared) {
 // ============ TOGGLE MY STOCK (non-owner: ดึง stock ตัวเองออก/ใส่กลับ) ============
 async function toggleMyStock(itemId) {
   if (!currentAdminName) { showAlert('ยังไม่ได้ตั้งชื่อ admin', 'ผิดพลาด'); return; }
+  if (_toggleLock.has(itemId)) { showToast('กำลังประมวลผล รอสักครู่...'); return; }
+  _toggleLock.add(itemId);
   const name = currentAdminName;
 
   try {
@@ -1630,14 +1773,12 @@ async function toggleMyStock(itemId) {
       const myClosed = Number(closedMap[name]) || 0;
 
       if (myClosed > 0) {
-        // กำลังปิดอยู่ → เปิดกลับ (ใส่ stock คืน)
         transaction.update(itemRef, {
           stock: firebase.firestore.FieldValue.increment(myClosed),
           [`adminStock.${name}`]: firebase.firestore.FieldValue.increment(myClosed),
           [`adminClosedStock.${name}`]: firebase.firestore.FieldValue.delete()
         });
       } else {
-        // เปิดอยู่ → ปิด (ดึง stock ตัวเองออก)
         if (myActive <= 0) throw new Error('stock ของคุณเป็น 0 อยู่แล้ว');
         if (currentStock < myActive) throw new Error('stock รวมน้อยกว่าของคุณ อาจโดนขายไปแล้ว');
         transaction.update(itemRef, {
@@ -1650,14 +1791,17 @@ async function toggleMyStock(itemId) {
     showToast('อัปเดต stock ของคุณแล้ว');
   } catch (e) {
     showAlert('เปลี่ยนไม่ได้: ' + e.message, 'ผิดพลาด');
+  } finally {
+    _toggleLock.delete(itemId);
   }
 }
 
 // ============ TOGGLE ITEM ACTIVE ============
 async function toggleItemActive(itemId, currentActive) {
-  const item = allProducts.find(p => p.id === itemId);
+  if (_toggleLock.has(itemId)) { showToast('กำลังประมวลผล รอสักครู่...'); return; }
+  _toggleLock.add(itemId);
 
-  // Owner กดได้ทุกตัว | Non-owner กดได้เฉพาะสินค้าของตัวเอง (isMyProduct)
+  const item = allProducts.find(p => p.id === itemId);
   const canToggleDirect = isOwner || (item && isMyProduct(item));
 
   if (canToggleDirect) {
@@ -1667,6 +1811,7 @@ async function toggleItemActive(itemId, currentActive) {
     } catch (e) {
       showAlert('เปลี่ยนสถานะไม่ได้: ' + e.message, 'ผิดพลาด');
     }
+    _toggleLock.delete(itemId);
     return;
   }
 
@@ -1682,6 +1827,7 @@ async function toggleItemActive(itemId, currentActive) {
     });
     showToast('ส่งคำขอ' + (!currentActive ? 'เปิด' : 'ปิด') + 'สินค้าแล้ว รอ owner อนุมัติ');
   } catch (e) { showAlert('ส่งคำขอไม่ได้: ' + e.message, 'ผิดพลาด'); }
+  _toggleLock.delete(itemId);
 }
 
 // ============ DELETE PRODUCT ============
@@ -2397,6 +2543,8 @@ async function rejectPendingAction(actionId) {
 
 // ============ GAME FILTER + NTE SUPPORT ============
 
+// GAME_THEMES + applyGameTheme → ย้ายไป js/game-config.js แล้ว
+
 function setupGameFilter() {
   const sel = document.getElementById('gameFilter');
   if (!sel) return;
@@ -2410,8 +2558,10 @@ function setupGameFilter() {
     }
   }
   sel.value = currentGameFilter;
+  applyGameTheme(currentGameFilter);
   sel.addEventListener('change', () => {
     currentGameFilter = sel.value;
+    applyGameTheme(currentGameFilter);
     productPage = 1;
     if (_lastProductSnapshot) processProductSnapshot(_lastProductSnapshot);
     // re-render orders ตามเกมที่เลือก
