@@ -31,15 +31,25 @@ service cloud.firestore {
                             && request.resource.data.name.size() <= 60
                             && request.resource.data.type in ['item', 'account']
                             && request.resource.data.status in ['draft', 'open', 'closed']
-                            && (!('theme' in request.resource.data) || request.resource.data.theme is map)
+                            && request.resource.data.get('shortName', '') is string
+                            && request.resource.data.get('shortName', '').size() <= 10
+                            && request.resource.data.get('tagline', '') is string
+                            && request.resource.data.get('tagline', '').size() <= 120
+                            && (!('theme' in request.resource.data)
+                                || (request.resource.data.theme is map
+                                    && request.resource.data.theme.get('--accent', '#000000') is string
+                                    && request.resource.data.theme.get('--accent', '#000000').matches('^#[0-9a-fA-F]{6}$')))
                             // เปลี่ยนแม่แบบร้านหลังสร้างไม่ได้ (สินค้า/order ผูกกับ type)
                             && (resource == null || request.resource.data.type == resource.data.type);
       allow delete: if false;
     }
 
     // ระบบจัดการแอดมิน
+    // อ่านได้ทุกแอดมิน | เขียนได้เฉพาะ owner (isOwner อ่าน role จาก doc ที่เก็บอยู่ ไม่ใช่ค่าที่กำลังเขียน
+    // แอดมินทั่วไปจึงเลื่อนตัวเองเป็น owner ไม่ได้)
     match /admin_users/{uid} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin();
+      allow write: if isOwner();
     }
     match /pending_users/{uid} {
       allow read: if isAdmin();
@@ -58,9 +68,11 @@ service cloud.firestore {
     // ถ้ายังไม่มี doc ของเกม (ก่อน owner login ครั้งแรกเพื่อ seed) → อนุญาตเฉพาะ 2 ร้านเดิม
     function isOrderableGame(game) {
       let gamePath = /databases/$(database)/documents/games/$(game);
-      return exists(gamePath)
-          ? get(gamePath).data.status == 'open'
-          : game in ['talesrunner', 'nte'];
+      return game is string
+          && game.matches('^[a-z0-9][a-z0-9-]{1,30}$')
+          && (exists(gamePath)
+              ? get(gamePath).data.status == 'open'
+              : game in ['talesrunner', 'nte']);
     }
 
     // ============ ITEMS ============
@@ -72,10 +84,12 @@ service cloud.firestore {
       // ลูกค้า NTE: แก้ได้แค่ accountStatus (available → reserved)
       allow update: if isAdmin()
                     || (!isAccountItem(resource.data)
+                        && isOrderableGame(resource.data.get('game', 'talesrunner'))
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
                         && request.resource.data.stock >= 0
                         && request.resource.data.stock < resource.data.stock)
                     || (isAccountItem(resource.data)
+                        && isOrderableGame(resource.data.get('game', 'talesrunner'))
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus'])
                         && resource.data.accountStatus == 'available'
                         && request.resource.data.accountStatus == 'reserved');
@@ -100,8 +114,8 @@ service cloud.firestore {
       // ลูกค้าสร้าง order ได้ (ต้องผ่าน validation) — totalPrice >= 0 รองรับคูปอง 100%
       allow create: if request.resource.data.keys().hasAll(['facebook', 'characterName', 'items', 'totalPrice', 'status', '_hp'])
                     && request.resource.data._hp == ''
-                    && (!('game' in request.resource.data)
-                        || (request.resource.data.game is string && isOrderableGame(request.resource.data.game)))
+                    && 'game' in request.resource.data
+                    && isOrderableGame(request.resource.data.game)
                     && request.resource.data.facebook is string
                     && request.resource.data.facebook.size() >= 3
                     && request.resource.data.facebook.size() <= 100

@@ -3,9 +3,10 @@
 ## Project Overview
 E-commerce web app for selling game items (TalesRunner) and game accounts (NTE: Neverness to Everness). Pure client-side (HTML/CSS/JS) hosted on Firebase Hosting with Firestore as the database and Firebase Auth for admin authentication.
 
-- `/` — game selector landing page
+- `/` — game selector landing page (lists open stores from Firestore `games`)
 - `/talesrunner` — TalesRunner item shop (stock, cart, coupons, reservations)
 - `/nte` — NTE account shop (unique listings, reserve one at a time)
+- `/<slug>` — any store the owner created in admin; served by `shop.html`, which forwards to the item or account template
 - `/admin.html` — shared admin panel with a global game filter
 
 **Live site:** https://talesrunner-bubbleshop.web.app
@@ -22,15 +23,16 @@ E-commerce web app for selling game items (TalesRunner) and game accounts (NTE: 
 ```
 ├── frontend/                   # Firebase Hosting public root — everything here is deployed
 │   ├── index.html              # Game selector landing page
+│   ├── shop.html               # /<slug> router: loads games/{slug}, gates draft/closed, forwards to a template
 │   ├── admin.html              # Admin panel (all games)
-│   ├── talesrunner/index.html  # TalesRunner storefront
-│   ├── nte/index.html          # NTE account storefront (self-contained script)
+│   ├── talesrunner/index.html  # Item-store template (TalesRunner + every type=item store)
+│   ├── nte/index.html          # Account-store template (NTE + every type=account store; self-contained script)
 │   ├── css/
 │   │   ├── style.css           # TalesRunner + admin styles
 │   │   └── style-nte.css       # NTE design language
 │   ├── js/
 │   │   ├── firebase-config.js  # Firebase init (gitignored, copy from .example)
-│   │   ├── game-config.js      # GAME_REGISTRY: theme, features, fields per game
+│   │   ├── game-config.js      # Game registry: loads games/{slug} (cached), BUILTIN_GAMES fallback, theme, store entry
 │   │   ├── shop-core.js        # Storefront: items, categories, UI (filters by game)
 │   │   ├── shop-cart.js        # Storefront: cart, item modal
 │   │   ├── shop-checkout.js    # Storefront: order submission (transaction)
@@ -41,7 +43,8 @@ E-commerce web app for selling game items (TalesRunner) and game accounts (NTE: 
 │   │   ├── admin-core.js       # Admin: auth, login, init, event delegation
 │   │   ├── admin-products.js   # Admin: product CRUD, stock, categories, pending approvals
 │   │   ├── admin-orders.js     # Admin: order board, delivery, revenue
-│   │   ├── admin-settings.js   # Admin: roles, shop settings, coupons
+│   │   ├── admin-settings.js   # Admin: roles, shop settings, coupons, seeds built-in games
+│   │   ├── admin-stores.js     # Admin: stores tab (open a new game store, edit, open/close)
 │   │   ├── modal-alert.js      # Shared: modal alerts, toasts, quota handling
 │   │   └── no-devtools.js      # Anti-devtools (prod only)
 │   └── pic/                    # Static images used by the pages
@@ -73,6 +76,7 @@ Three roles with different permissions:
 - `pending_items` — New products awaiting owner approval
 - `pending_deletes` — Delete requests awaiting owner approval
 - `pending_actions` — Toggle/promo/category requests awaiting owner approval (deterministic doc IDs for dedup)
+- `games` — One doc per store (`games/{slug}`): name, shortName, type (`item`|`account`, immutable), status (`draft`|`open`|`closed`), order, theme, tagline. Owner-only writes, no deletes
 - `settings` — Shop state, PromptPay, etc.
 - `coupons` — Discount coupons
 - `reservations` — Cart reservations (TTL-based)
@@ -91,7 +95,9 @@ Cache headers are set to `no-cache, no-store` in firebase.json — no version qu
 ## Important Notes
 - **Never commit `frontend/js/firebase-config.js`** — contains API keys. Use `firebase-config.js.example` as template.
 - Anything placed in `frontend/` is public once deployed. Keep tools, notes and docs outside it.
-- Items and orders carry a `game` field (`talesrunner` | `nte`); missing means `talesrunner`. Add a new game in `js/game-config.js` first.
+- Items and orders carry a `game` field (a store slug); missing means `talesrunner`. Items also carry `type` (`item`|`account`); rules branch on it (legacy items without `type` fall back to `game == 'nte'`).
+- New stores are created from admin → ตั้งค่า → ร้านค้า, not in code. `BUILTIN_GAMES` in `js/game-config.js` is only the fallback/seed for TalesRunner and NTE.
+- Orders can only be created for stores whose `games` doc has `status: 'open'` (before the collection is seeded, only talesrunner/nte are allowed).
 - Firestore rules use `isAdmin()` function checking master UID OR `admin_users` collection.
 - Deleting an admin from `admin_users` does NOT delete their Firebase Auth account (client SDK limitation). Firestore rules block their access instead.
 - Product pagination: 20 items per page in admin panel.

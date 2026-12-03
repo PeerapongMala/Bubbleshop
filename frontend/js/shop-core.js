@@ -97,7 +97,7 @@ const currentGameConfig = typeof getGameConfig === 'function' ? getGameConfig(cu
 function applyShopIdentity() {
   if (typeof applyGameTheme === 'function') applyGameTheme(currentGame);
   if (typeof getGameConfig === 'function') document.title = getGameConfig(currentGame).shopTitle;
-  if (typeof enterGameShop === 'function') enterGameShop(currentGame);
+  if (typeof enterGameShop === 'function') enterGameShop(currentGame, 'item');
 }
 applyShopIdentity();
 if (typeof loadGameRegistry === 'function') {

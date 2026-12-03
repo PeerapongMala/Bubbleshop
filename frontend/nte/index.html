@@ -247,7 +247,7 @@
       const root = document.documentElement;
       if (theme["--accent"]) root.style.setProperty("--pink", theme["--accent"]);
       if (theme["--primary-light"]) root.style.setProperty("--cyan", theme["--primary-light"]);
-      if (typeof enterGameShop === "function") enterGameShop(SHOP_GAME);
+      if (typeof enterGameShop === "function") enterGameShop(SHOP_GAME, "account");
     }
 
     applyShopIdentity();

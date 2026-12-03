@@ -2,11 +2,11 @@
 // Shared Utilities
 // ============================================
 
+// escape ครบ 5 ตัว ใช้ได้ทั้งใน text และใน attribute ("..." หรือ '...')
+const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function escapeHtml(str) {
   if (str == null) return '';
-  const div = document.createElement('div');
-  div.textContent = String(str);
-  return div.innerHTML.replace(/'/g, '&#39;');
+  return String(str).replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
 }
 
 function formatPrice(v) {

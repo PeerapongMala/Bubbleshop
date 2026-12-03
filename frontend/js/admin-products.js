@@ -2544,7 +2544,7 @@ async function rejectPendingAction(actionId) {
 
 // ============ GAME FILTER + NTE SUPPORT ============
 
-// GAME_THEMES + applyGameTheme → ย้ายไป js/game-config.js แล้ว
+// applyGameTheme / getAllGames อยู่ใน js/game-config.js
 
 // เกมที่แอดมินคนนี้เห็นได้ (owner = ทุกเกม รวม draft/closed)
 function getVisibleAdminGames() {
@@ -2560,7 +2560,12 @@ function renderGameFilterOptions() {
   const sel = document.getElementById('gameFilter');
   if (!sel) return;
   const games = getVisibleAdminGames();
-  if (games.length === 0) return;
+  if (games.length === 0) {
+    sel.innerHTML = '<option value="">ไม่มีร้านที่คุณดูแล</option>';
+    sel.disabled = true;
+    return;
+  }
+  sel.disabled = false;
   sel.innerHTML = games.map(g => {
     const suffix = g.status === 'draft' ? ' (ร่าง)' : g.status === 'closed' ? ' (ปิด)' : '';
     return `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name + suffix)}</option>`;

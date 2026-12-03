@@ -13,6 +13,12 @@ const GAME_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,30}$/;
 const GAME_TYPES = ['item', 'account'];
 const GAME_STATUSES = ['draft', 'open', 'closed'];
 const GAME_CACHE_KEY = 'bubbleshop.games.v1';
+const GAME_WINDOW_NAME_PREFIX = 'bubbleshop.games.v1:'; // สำรองเมื่อ sessionStorage ใช้ไม่ได้ (เช่น in-app browser บางตัว)
+
+// theme รับเฉพาะตัวแปรที่แม่แบบใช้จริง และค่าต้องเป็นสี (#rrggbb) หรือ "r, g, b"
+const THEME_KEYS = ['--bg-darkest', '--bg-dark', '--bg-medium', '--primary', '--primary-light', '--primary-light-rgb', '--accent', '--accent-rgb'];
+const THEME_HEX_PATTERN = /^#[0-9a-f]{6}$/i;
+const THEME_RGB_PATTERN = /^\d{1,3},\s*\d{1,3},\s*\d{1,3}$/;
 
 const BUILTIN_GAMES = {
   talesrunner: {
@@ -130,6 +136,18 @@ let gameRegistry = Object.assign({}, BUILTIN_GAMES);
  * ประกอบ config เกมจากข้อมูลใน Firestore + ค่าตั้งต้น
  * คืน null ถ้าข้อมูลไม่ถูกต้อง (slug / type / status ผิดรูป) — ไม่ให้ข้อมูลเสียทำหน้าร้านพัง
  */
+function sanitizeTheme(theme) {
+  const clean = {};
+  if (!theme || typeof theme !== 'object') return clean;
+  for (const key of THEME_KEYS) {
+    const val = theme[key];
+    if (typeof val !== 'string') continue;
+    const ok = key.endsWith('-rgb') ? THEME_RGB_PATTERN.test(val) : THEME_HEX_PATTERN.test(val);
+    if (ok) clean[key] = val;
+  }
+  return clean;
+}
+
 function normalizeGameConfig(slug, raw) {
   if (!GAME_SLUG_PATTERN.test(slug) || !raw || typeof raw !== 'object') return null;
   const builtin = BUILTIN_GAMES[slug] || {};
@@ -149,7 +167,7 @@ function normalizeGameConfig(slug, raw) {
     shopTitle: raw.shopTitle || builtin.shopTitle || ('BubbleShop — ' + name),
     headerTitle: raw.headerTitle || builtin.headerTitle || (name + ' Shop'),
     order: Number.isFinite(raw.order) ? raw.order : (builtin.order ?? 99),
-    theme: { ...(builtin.theme || BUILTIN_GAMES.talesrunner.theme), ...(raw.theme || {}) },
+    theme: { ...(builtin.theme || BUILTIN_GAMES[type === 'account' ? 'nte' : 'talesrunner'].theme), ...sanitizeTheme(raw.theme) },
     features: { ...typeDefaults.features, ...(builtin.features || {}), ...(raw.features || {}) },
     orderFields: raw.orderFields || builtin.orderFields || typeDefaults.orderFields
   };
@@ -168,21 +186,29 @@ function setGameRegistry(rawBySlug) {
 function readGameCache() {
   try {
     const raw = sessionStorage.getItem(GAME_CACHE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) {
-    return null;
-  }
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* sessionStorage ถูกปิด → ลอง window.name */ }
+  try {
+    if (typeof window.name === 'string' && window.name.startsWith(GAME_WINDOW_NAME_PREFIX)) {
+      return JSON.parse(window.name.slice(GAME_WINDOW_NAME_PREFIX.length));
+    }
+  } catch (e) { /* ข้อมูลเสีย — ใช้ค่าตั้งต้น */ }
+  return null;
 }
 
 function writeGameCache(rawBySlug) {
+  const json = JSON.stringify(rawBySlug);
   try {
-    sessionStorage.setItem(GAME_CACHE_KEY, JSON.stringify(rawBySlug));
-  } catch (e) { /* storage เต็ม/ถูกปิด — ไม่เป็นไร โหลดใหม่ครั้งหน้า */ }
+    sessionStorage.setItem(GAME_CACHE_KEY, json);
+    return;
+  } catch (e) { /* storage เต็ม/ถูกปิด → ใช้ window.name (อยู่ต่อข้ามหน้าในแท็บเดียวกัน) */ }
+  try { window.name = GAME_WINDOW_NAME_PREFIX + json; } catch (e) { /* ignore */ }
 }
 
 /** ล้าง cache (ใช้หลัง owner แก้ข้อมูลร้าน) */
 function clearGameCache() {
   try { sessionStorage.removeItem(GAME_CACHE_KEY); } catch (e) { /* ignore */ }
+  try { if (String(window.name).startsWith(GAME_WINDOW_NAME_PREFIX)) window.name = ''; } catch (e) { /* ignore */ }
 }
 
 // ใช้ cache ทันทีตอนโหลดสคริปต์ หน้าร้านจะได้ theme ถูกตั้งแต่เฟรมแรก
@@ -232,10 +258,11 @@ function hasGame(gameId) {
 }
 
 /**
- * ตรวจหาว่าหน้าเว็บนี้เป็นเกมอะไร
- * อ่านจาก: 1) data-game attribute บน <body>
- *           (1) ส่วนแรกของ URL path (/nte/, /talesrunner/, /<slug>) — มาก่อน
- *           3) default → talesrunner
+ * ตรวจหาว่าหน้าเว็บนี้เป็นเกมอะไร ตามลำดับ:
+ *   1) ?g=<slug> (หน้ากลาง shop.html ส่งต่อมา)
+ *   2) ส่วนแรกของ URL path (/nte/, /talesrunner/, /<slug>)
+ *   3) data-game attribute บน <body> (ค่าตั้งต้นของแม่แบบ)
+ *   4) default → talesrunner
  */
 function detectCurrentGame() {
   // ?g=<slug> มาจากหน้ากลาง (shop.html) ที่ส่งต่อมายังแม่แบบ
@@ -286,9 +313,22 @@ const PREVIEW_BANNER_ID = 'shopPreviewBanner';
  * - มาจาก ?g=<slug> → เปลี่ยน URL กลับเป็น /<slug> (ลูกค้าเห็นลิงก์สวย แชร์ต่อได้)
  * - ร้านยังไม่เปิด: มี ?preview → แสดงแถบหน้าตัวอย่าง, ไม่มี → ส่งไปหน้าแจ้งของ shop.html
  */
-function enterGameShop(gameId) {
+function enterGameShop(gameId, templateType) {
   const params = new URLSearchParams(window.location.search);
   const isPreview = params.has('preview');
+  const requested = (params.get('g') || '').toLowerCase();
+
+  // ขอร้าน ?g=X แต่ยังไม่รู้จัก X (โหลดข้อมูลร้านไม่ได้) → ห้ามแสดงร้านอื่นแทน
+  if (requested && requested !== gameId) {
+    showStoreUnavailable(requested);
+    return;
+  }
+  // ร้านนี้ใช้แม่แบบอื่น → ให้หน้ากลางพาไปแม่แบบที่ถูก
+  const cfgType = getGameConfig(gameId).type;
+  if (templateType && cfgType && cfgType !== templateType) {
+    window.location.replace('/' + gameId + (isPreview ? '?preview=1' : ''));
+    return;
+  }
 
   if (params.has('g')) {
     const keep = isPreview ? '?preview=1' : '';
@@ -313,4 +353,29 @@ function enterGameShop(gameId) {
     'font:700 14px/1.4 system-ui,sans-serif;background:#ffd166;color:#1a1400;';
   banner.textContent = 'หน้าตัวอย่าง — ร้านนี้ยังไม่เปิด ลูกค้ายังสั่งซื้อไม่ได้';
   document.body.prepend(banner);
+}
+
+// หน้าบังทั้งจอ เมื่อเปิดร้านที่ขอไม่ได้ (กันลูกค้าสั่งของผิดร้าน)
+function showStoreUnavailable(slug) {
+  if (document.getElementById('shopUnavailable')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'shopUnavailable';
+  overlay.setAttribute('role', 'alert');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;' +
+    'background:#080911;color:#f7f7ff;font:16px/1.6 system-ui,sans-serif;text-align:center;';
+  const box = document.createElement('div');
+  const title = document.createElement('h1');
+  title.style.cssText = 'margin:0 0 8px;font-size:1.3rem;';
+  title.textContent = 'เปิดร้านไม่ได้';
+  const body = document.createElement('p');
+  body.style.cssText = 'margin:0 0 20px;color:#aaaac0;';
+  body.textContent = 'โหลดข้อมูลร้านไม่สำเร็จ ลองเปิดลิงก์ร้านอีกครั้ง';
+  const link = document.createElement('a');
+  link.href = '/' + (GAME_SLUG_PATTERN.test(slug) ? slug : '');
+  link.textContent = 'ลองอีกครั้ง';
+  link.style.cssText = 'display:inline-flex;align-items:center;min-height:44px;padding:0 22px;border-radius:13px;' +
+    'background:#ff5fb7;color:#0a0a1a;font-weight:700;text-decoration:none;';
+  box.append(title, body, link);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
 }

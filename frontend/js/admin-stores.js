@@ -132,7 +132,8 @@ function renderStoreList() {
     return;
   }
   list.innerHTML = games.map(g => {
-    const accent = escapeHtml((g.theme && g.theme['--accent']) || DEFAULT_STORE_ACCENT);
+    const rawAccent = g.theme && g.theme['--accent'];
+    const accent = hexToRgb(rawAccent) ? rawAccent : DEFAULT_STORE_ACCENT;
     const slug = escapeHtml(g.id);
     const statusActions = {
       open: `<button class="btn-table secondary" data-store-action="close" data-slug="${slug}">ปิดร้าน</button>`,
@@ -243,17 +244,22 @@ async function saveStore() {
       theme: buildStoreTheme(type, values.accent, editingStoreSlug ? getGameConfig(slug).theme : null),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
+    const ref = db.collection('games').doc(slug);
     if (editingStoreSlug) {
-      data.status = getGameConfig(slug).status;
-      await db.collection('games').doc(slug).set(data, { merge: true });
+      // ไม่ส่ง status — merge คงค่าเดิมใน Firestore ไว้ (กันเขียนทับด้วยข้อมูลเก่าในเครื่อง)
+      await ref.set(data, { merge: true });
       showToast('บันทึกร้าน ' + values.name + ' แล้ว');
     } else {
       const maxOrder = getAllGames({ includeHidden: true }).reduce((m, g) => Math.max(m, g.order ?? 0), 0);
-      await db.collection('games').doc(slug).set({
-        ...data,
-        status: 'draft',
-        order: maxOrder + 1,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      await db.runTransaction(async (tx) => {
+        const existing = await tx.get(ref);
+        if (existing.exists) throw new Error('มีร้าน /' + slug + ' อยู่แล้ว (อาจเพิ่งสร้างจากอีกหน้าต่าง)');
+        tx.set(ref, {
+          ...data,
+          status: 'draft',
+          order: maxOrder + 1,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
       });
       showToast('สร้างร้าน ' + values.name + ' เป็นร่างแล้ว — กด “ดูตัวอย่าง” ก่อนเปิดร้าน');
     }
