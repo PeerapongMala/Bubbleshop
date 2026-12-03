@@ -1179,8 +1179,9 @@ body {
 }
 
 /* placeholder ทั้งหน้า (ค่าเดิม #777 จางเกินบนพื้นมืด) */
-input::placeholder,
-textarea::placeholder { color: #9a9ab2; opacity: 1; }
+:is(.form-group, .category-add-row, .pp-input-row, .settings-stack, .admin-search, .modal, .settings-card, body) :is(input, textarea)::placeholder,
+.pp-input::placeholder,
+.promo-input::placeholder { color: #9a9ab2; opacity: 1; }
 
 /* ตัวเลือกโหมดร้าน/การชำระเงิน/สิทธิ์ — การ์ดพื้นมืด แยกด้วยสีขอบและจุดสี */
 .shop-state-buttons { gap: 10px; }
