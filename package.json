@@ -1,5 +1,5 @@
 {
-  "name": "talesrunnershop",
+  "name": "bubbleshop",
   "version": "1.0.0",
   "description": "E-commerce web app for selling TalesRunner game items. Built from scratch in **~20 hours** with vanilla HTML/CSS/JS + Firebase (no framework).",
   "main": "index.js",

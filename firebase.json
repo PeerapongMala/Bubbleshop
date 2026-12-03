@@ -1,28 +1,15 @@
 {
   "hosting": {
     "site": "talesrunner-bubbleshop",
-    "public": ".",
+    "public": "frontend",
     "ignore": [
-      "firebase.json",
-      "firestore.rules",
-      "firestore.indexes.json",
-      "test-order.html",
-      "clear-orders.html",
-      "fix-pending.html",
-      "fix-soldcount.html",
-      "tool-delivery-report.html",
-      "MEMORY.md",
-      "package.json",
-      "package-lock.json",
-      "playwright.config.js",
-      "bug/**",
-      "md/**",
-      "tests/**",
-      "playwright-report/**",
-      "test-results/**",
-      "image*.png",
+      "**/*.example",
       "**/.*",
       "**/node_modules/**"
+    ],
+    "rewrites": [
+      { "source": "/talesrunner", "destination": "/talesrunner/index.html" },
+      { "source": "/nte", "destination": "/nte/index.html" }
     ],
     "headers": [
       {
@@ -40,7 +27,7 @@
     ]
   },
   "firestore": {
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
+    "rules": "backend/firestore.rules",
+    "indexes": "backend/firestore.indexes.json"
   }
 }

@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BubbleShop — เลือกร้านค้า</title>
+  <meta name="description" content="BubbleShop — ร้านค้าไอเทมเกม TalesRunner และไอดี NTE (Neverness to Everness)" />
+  <link rel="icon" type="image/png" href="/pic/jin-arc-trace.png" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0a0a1a;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 600px 400px at 20% 30%, rgba(107,47,160,0.25), transparent),
+        radial-gradient(ellipse 500px 350px at 80% 70%, rgba(84,231,255,0.15), transparent),
+        radial-gradient(ellipse 400px 300px at 50% 50%, rgba(255,105,180,0.1), transparent);
+      z-index: -1;
+      animation: bgPulse 8s ease-in-out infinite alternate;
+    }
+
+    @keyframes bgPulse {
+      0% { opacity: 0.7; }
+      100% { opacity: 1; }
+    }
+
+    .container {
+      max-width: 900px;
+      width: 100%;
+      padding: 60px 20px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 40px;
+    }
+
+    /* Brand */
+    .brand {
+      text-align: center;
+    }
+
+    .brand-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 20px rgba(155,77,202,0.3);
+    }
+
+    .brand h1 {
+      font-size: 2.4rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #ff69b4, #9b4dca, #54e7ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      color: rgba(255,255,255,0.5);
+      font-size: 1rem;
+      margin-top: 8px;
+    }
+
+    /* Game Cards Grid */
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+      width: 100%;
+    }
+
+    .game-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 32px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      backdrop-filter: blur(12px);
+      transition: all 0.35s cubic-bezier(0.4,0,0.2,1);
+      text-decoration: none;
+      color: inherit;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .game-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 20px;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      z-index: -1;
+    }
+
+    .game-card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(255,255,255,0.15);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    }
+
+    .game-card:hover::before {
+      opacity: 1;
+    }
+
+    /* TalesRunner card */
+    .game-card.tr::before {
+      background: linear-gradient(135deg, rgba(107,47,160,0.15), rgba(255,105,180,0.1));
+    }
+
+    .game-card.tr:hover {
+      border-color: rgba(155,77,202,0.4);
+    }
+
+    /* NTE card */
+    .game-card.nte::before {
+      background: linear-gradient(135deg, rgba(139,92,255,0.15), rgba(84,231,255,0.1));
+    }
+
+    .game-card.nte:hover {
+      border-color: rgba(84,231,255,0.4);
+    }
+
+    .game-card-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .game-badge {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: 0.05em;
+      flex-shrink: 0;
+    }
+
+    .game-card.tr .game-badge {
+      background: linear-gradient(135deg, #6b2fa0, #9b4dca);
+      color: #fff;
+    }
+
+    .game-card.nte .game-badge {
+      background: linear-gradient(135deg, #8b5cff, #54e7ff);
+      color: #0a0a1a;
+    }
+
+    .game-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .game-subtitle {
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.45);
+      margin-top: 2px;
+    }
+
+    .game-desc {
+      font-size: 0.95rem;
+      color: rgba(255,255,255,0.6);
+      line-height: 1.6;
+    }
+
+    .game-enter {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: all 0.2s ease;
+      align-self: flex-start;
+    }
+
+    .game-card.tr .game-enter {
+      background: rgba(155,77,202,0.15);
+      color: #d4a0ff;
+      border: 1px solid rgba(155,77,202,0.3);
+    }
+
+    .game-card.tr:hover .game-enter {
+      background: rgba(155,77,202,0.3);
+    }
+
+    .game-card.nte .game-enter {
+      background: rgba(84,231,255,0.1);
+      color: #54e7ff;
+      border: 1px solid rgba(84,231,255,0.3);
+    }
+
+    .game-card.nte:hover .game-enter {
+      background: rgba(84,231,255,0.2);
+    }
+
+    .game-enter svg {
+      transition: transform 0.2s ease;
+    }
+
+    .game-card:hover .game-enter svg {
+      transform: translateX(4px);
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 40px 20px;
+      color: rgba(255,255,255,0.3);
+      font-size: 0.85rem;
+    }
+
+    .footer a {
+      color: rgba(255,255,255,0.5);
+      text-decoration: none;
+    }
+
+    .footer a:hover {
+      color: #ff69b4;
+    }
+
+    @media (max-width: 700px) {
+      .container { padding: 40px 16px 30px; }
+      .brand h1 { font-size: 1.8rem; }
+      .games-grid { grid-template-columns: 1fr; }
+      .game-card { padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="brand">
+      <img src="/pic/jin-arc-trace.png" alt="BubbleShop" class="brand-icon" />
+      <h1>BubbleShop</h1>
+      <p>เลือกร้านค้าที่ต้องการ</p>
+    </div>
+
+    <div class="games-grid">
+      <!-- TalesRunner -->
+      <a href="/talesrunner/" class="game-card tr" id="card-talesrunner">
+        <div class="game-card-header">
+          <div class="game-badge">TR</div>
+          <div>
+            <div class="game-title">TalesRunner</div>
+            <div class="game-subtitle">ไอเทมเกม TalesRunner</div>
+          </div>
+        </div>
+        <p class="game-desc">
+          ซื้อขายไอเทมเกม TalesRunner — จินอาร์ค, ชุดเซ็ท, ของสะสม
+          และอื่นๆ อีกมากมาย ส่งไวโดยทีมแอดมิน
+        </p>
+        <span class="game-enter">
+          เข้าร้าน TalesRunner
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </span>
+      </a>
+
+      <!-- NTE -->
+      <a href="/nte/" class="game-card nte" id="card-nte">
+        <div class="game-card-header">
+          <div class="game-badge">NTE</div>
+          <div>
+            <div class="game-title">NTE</div>
+            <div class="game-subtitle">Neverness to Everness — ขายไอดี</div>
+          </div>
+        </div>
+        <p class="game-desc">
+          ซื้อไอดีเกม NTE ที่ผ่านการคัดสรร — พร้อมข้อมูลครบ
+          เพชร, ตู้เรท, เนื้อเรื่อง และรูปภาพประกอบ
+        </p>
+        <span class="game-enter">
+          เข้าร้าน NTE
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </span>
+      </a>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>BubbleShop &copy; 2024–2026 &mdash; <a href="https://www.facebook.com/p.peerapong.2024" target="_blank" rel="noopener">FB: P'Peerapong</a></p>
+  </footer>
+</body>
+</html>
