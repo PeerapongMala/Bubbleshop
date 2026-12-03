@@ -1,7 +1,12 @@
-# BubbleShop — TalesRunner Item Shop
+# BubbleShop — Multi-Game Item Shop
 
 ## Project Overview
-E-commerce web app for selling TalesRunner game items. Pure client-side (HTML/CSS/JS) hosted on Firebase Hosting with Firestore as the database and Firebase Auth for admin authentication.
+E-commerce web app for selling game items (TalesRunner) and game accounts (NTE: Neverness to Everness). Pure client-side (HTML/CSS/JS) hosted on Firebase Hosting with Firestore as the database and Firebase Auth for admin authentication.
+
+- `/` — game selector landing page
+- `/talesrunner` — TalesRunner item shop (stock, cart, coupons, reservations)
+- `/nte` — NTE account shop (unique listings, reserve one at a time)
+- `/admin.html` — shared admin panel with a global game filter
 
 **Live site:** https://talesrunner-bubbleshop.web.app
 **Firebase project:** telesrunner-afab6
@@ -15,26 +20,44 @@ E-commerce web app for selling TalesRunner game items. Pure client-side (HTML/CS
 
 ## Project Structure
 ```
-├── index.html              # Storefront (customer-facing shop)
-├── admin.html              # Admin panel
-├── firebase.json           # Hosting config + cache headers
-├── firestore.rules         # Firestore security rules
-├── css/style.css           # All styles
-├── js/
-│   ├── firebase-config.js  # Firebase init (gitignored, use .example)
-│   ├── shop-core.js        # Storefront: items, categories, UI
-│   ├── shop-cart.js        # Storefront: cart, item modal
-│   ├── shop-checkout.js    # Storefront: order submission (transaction)
-│   ├── shop-history.js     # Storefront: order history lookup
-│   ├── shop-reservation.js # Storefront: cart reservation system
-│   ├── admin-core.js       # Admin: auth, login, init, event delegation
-│   ├── admin-products.js   # Admin: product CRUD, stock, categories, pending approvals
-│   ├── admin-orders.js     # Admin: order board, delivery, revenue
-│   ├── admin-settings.js   # Admin: roles, shop settings, coupons
-│   ├── modal-alert.js      # Shared: modal alerts, toasts, quota handling
-│   └── no-devtools.js      # Anti-devtools (prod only)
-└── pic/                    # Static images
+├── frontend/                   # Firebase Hosting public root — everything here is deployed
+│   ├── index.html              # Game selector landing page
+│   ├── admin.html              # Admin panel (all games)
+│   ├── talesrunner/index.html  # TalesRunner storefront
+│   ├── nte/index.html          # NTE account storefront (self-contained script)
+│   ├── css/
+│   │   ├── style.css           # TalesRunner + admin styles
+│   │   └── style-nte.css       # NTE design language
+│   ├── js/
+│   │   ├── firebase-config.js  # Firebase init (gitignored, copy from .example)
+│   │   ├── game-config.js      # GAME_REGISTRY: theme, features, fields per game
+│   │   ├── shop-core.js        # Storefront: items, categories, UI (filters by game)
+│   │   ├── shop-cart.js        # Storefront: cart, item modal
+│   │   ├── shop-checkout.js    # Storefront: order submission (transaction)
+│   │   ├── shop-history.js     # Storefront: order history lookup
+│   │   ├── shop-reservation.js # Storefront: cart reservation system
+│   │   ├── shop-fingerprint.js # Storefront: fingerprint rate limit
+│   │   ├── shop-visitors.js    # Shared: daily/total visitor counter
+│   │   ├── admin-core.js       # Admin: auth, login, init, event delegation
+│   │   ├── admin-products.js   # Admin: product CRUD, stock, categories, pending approvals
+│   │   ├── admin-orders.js     # Admin: order board, delivery, revenue
+│   │   ├── admin-settings.js   # Admin: roles, shop settings, coupons
+│   │   ├── modal-alert.js      # Shared: modal alerts, toasts, quota handling
+│   │   └── no-devtools.js      # Anti-devtools (prod only)
+│   └── pic/                    # Static images used by the pages
+├── backend/
+│   ├── firestore.rules         # Firestore security rules (the only "backend")
+│   └── firestore.indexes.json
+├── tools/                      # Local admin utility pages — NOT deployed
+├── docs/
+│   ├── PRODUCT.md              # Users, brand, design principles (read by /impeccable)
+│   ├── screenshots/            # README images
+│   └── notes/                  # Private planning notes (gitignored)
+├── tests/                      # Playwright E2E (gitignored, runs against live site)
+└── firebase.json               # Hosting (public: frontend) + Firestore config
 ```
+
+Product images in Firestore `items.image` are base64 data URLs, not files in `frontend/pic/`.
 
 ## Admin Role System
 Three roles with different permissions:
@@ -66,7 +89,9 @@ firebase deploy --only firestore  # Deploy Firestore rules
 Cache headers are set to `no-cache, no-store` in firebase.json — no version query strings needed on JS/CSS.
 
 ## Important Notes
-- **Never commit `js/firebase-config.js`** — contains API keys. Use `firebase-config.js.example` as template.
+- **Never commit `frontend/js/firebase-config.js`** — contains API keys. Use `firebase-config.js.example` as template.
+- Anything placed in `frontend/` is public once deployed. Keep tools, notes and docs outside it.
+- Items and orders carry a `game` field (`talesrunner` | `nte`); missing means `talesrunner`. Add a new game in `js/game-config.js` first.
 - Firestore rules use `isAdmin()` function checking master UID OR `admin_users` collection.
 - Deleting an admin from `admin_users` does NOT delete their Firebase Auth account (client SDK limitation). Firestore rules block their access instead.
 - Product pagination: 20 items per page in admin panel.
@@ -76,4 +101,4 @@ Cache headers are set to `no-cache, no-store` in firebase.json — no version qu
 - Storefront hides quota details from customers — shows generic "ร้านปิดชั่วคราว" message.
 
 ## Language
-UI is in Thai. Code comments are in Thai. User (project owner) communicates in Thai.
+UI is in Thai. Code comments are in Thai. User (project owner) communicates in Thai — always reply in Thai.
