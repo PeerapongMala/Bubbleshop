@@ -3,12 +3,24 @@
 // ============================================
 // ไฟล์กลางที่ทุกหน้า (shop + admin) ใช้ร่วมกัน
 // กำหนด theme, labels, features ของแต่ละเกม
+//
+// ข้อมูลจริงอยู่ใน Firestore collection `games/{slug}` (owner แก้ได้คนเดียว)
+// BUILTIN_GAMES ด้านล่างใช้เป็น:
+//   1) ค่าตั้งต้นตอน seed ลง Firestore ครั้งแรก
+//   2) ค่าสำรองตอนโหลดจาก Firestore ไม่ได้ ร้านเดิมจะได้ไม่พัง
 
-const GAME_REGISTRY = {
+const GAME_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,30}$/;
+const GAME_TYPES = ['item', 'account'];
+const GAME_STATUSES = ['draft', 'open', 'closed'];
+const GAME_CACHE_KEY = 'bubbleshop.games.v1';
+
+const BUILTIN_GAMES = {
   talesrunner: {
     id: 'talesrunner',
     name: 'TalesRunner',
     shortName: 'TR',
+    status: 'open',
+    order: 0,
     type: 'item',              // สินค้าแบบ stock
     shopTitle: 'BubbleShop — TalesRunner',
     headerTitle: 'TalesRunner Shop',
@@ -44,6 +56,8 @@ const GAME_REGISTRY = {
     id: 'nte',
     name: 'NTE: Neverness to Everness',
     shortName: 'NTE',
+    status: 'open',
+    order: 1,
     type: 'account',            // ขายไอดีเกม (unique listing)
     shopTitle: 'BubbleShop — NTE',
     headerTitle: 'NTE Shop',
@@ -84,34 +98,151 @@ const GAME_REGISTRY = {
   }
 };
 
-// ============ UTILITY FUNCTIONS ============
+// ค่าเริ่มต้นตามรูปแบบร้าน — ร้านใหม่ที่ไม่ได้ระบุ features เองจะได้ค่าตาม type
+const GAME_TYPE_DEFAULTS = {
+  item: {
+    features: {
+      cart: true, multiQty: true, categories: true, promoPrice: true, bundles: true,
+      coupon: true, slipUpload: true, characterName: true, reservation: true
+    },
+    orderFields: {
+      facebook: { label: 'ชื่อ Facebook', required: true },
+      characterName: { label: 'ชื่อตัวละคร', required: true }
+    }
+  },
+  account: {
+    features: {
+      cart: false, multiQty: false, categories: false, promoPrice: false, bundles: false,
+      coupon: false, slipUpload: true, characterName: false, reservation: false
+    },
+    orderFields: {
+      facebook: { label: 'ชื่อ Facebook / Line ID', required: true }
+    }
+  }
+};
+
+// ============ REGISTRY (in-memory) ============
+
+let gameRegistry = Object.assign({}, BUILTIN_GAMES);
 
 /**
- * ดึง config ของเกมจาก registry
- * @param {string} gameId - 'talesrunner' | 'nte'
+ * ประกอบ config เกมจากข้อมูลใน Firestore + ค่าตั้งต้น
+ * คืน null ถ้าข้อมูลไม่ถูกต้อง (slug / type / status ผิดรูป) — ไม่ให้ข้อมูลเสียทำหน้าร้านพัง
+ */
+function normalizeGameConfig(slug, raw) {
+  if (!GAME_SLUG_PATTERN.test(slug) || !raw || typeof raw !== 'object') return null;
+  const builtin = BUILTIN_GAMES[slug] || {};
+  const type = GAME_TYPES.includes(raw.type) ? raw.type : builtin.type;
+  if (!type) return null;
+  const status = GAME_STATUSES.includes(raw.status) ? raw.status : (builtin.status || 'draft');
+  const typeDefaults = GAME_TYPE_DEFAULTS[type];
+  const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : (builtin.name || slug);
+  return {
+    ...builtin,
+    ...raw,
+    id: slug,
+    type,
+    status,
+    name,
+    shortName: raw.shortName || builtin.shortName || name,
+    shopTitle: raw.shopTitle || builtin.shopTitle || ('BubbleShop — ' + name),
+    headerTitle: raw.headerTitle || builtin.headerTitle || (name + ' Shop'),
+    order: Number.isFinite(raw.order) ? raw.order : (builtin.order ?? 99),
+    theme: { ...(builtin.theme || BUILTIN_GAMES.talesrunner.theme), ...(raw.theme || {}) },
+    features: { ...typeDefaults.features, ...(builtin.features || {}), ...(raw.features || {}) },
+    orderFields: raw.orderFields || builtin.orderFields || typeDefaults.orderFields
+  };
+}
+
+/** แทนที่ registry ทั้งชุด (เก็บ built-in ไว้เสมอ กันกรณี Firestore ยังไม่ถูก seed) */
+function setGameRegistry(rawBySlug) {
+  const next = Object.assign({}, BUILTIN_GAMES);
+  for (const [slug, raw] of Object.entries(rawBySlug || {})) {
+    const cfg = normalizeGameConfig(slug, raw);
+    if (cfg) next[slug] = cfg;
+  }
+  gameRegistry = next;
+}
+
+function readGameCache() {
+  try {
+    const raw = sessionStorage.getItem(GAME_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeGameCache(rawBySlug) {
+  try {
+    sessionStorage.setItem(GAME_CACHE_KEY, JSON.stringify(rawBySlug));
+  } catch (e) { /* storage เต็ม/ถูกปิด — ไม่เป็นไร โหลดใหม่ครั้งหน้า */ }
+}
+
+/** ล้าง cache (ใช้หลัง owner แก้ข้อมูลร้าน) */
+function clearGameCache() {
+  try { sessionStorage.removeItem(GAME_CACHE_KEY); } catch (e) { /* ignore */ }
+}
+
+// ใช้ cache ทันทีตอนโหลดสคริปต์ หน้าร้านจะได้ theme ถูกตั้งแต่เฟรมแรก
+setGameRegistry(readGameCache());
+
+let _gameRegistryPromise = null;
+
+/**
+ * โหลดข้อมูลเกมจาก Firestore (ครั้งเดียวต่อหน้า) แล้วยิง event `gameregistry:updated`
+ * โหลดไม่ได้ → ใช้ cache/ค่าตั้งต้นต่อไปเงียบๆ (log ไว้ใน console)
+ * @param {{ force?: boolean }} [opts] force = โหลดใหม่แม้เคยโหลดแล้ว
+ */
+function loadGameRegistry(opts = {}) {
+  if (_gameRegistryPromise && !opts.force) return _gameRegistryPromise;
+  if (typeof db === 'undefined' || !db) return Promise.resolve(gameRegistry);
+  _gameRegistryPromise = db.collection('games').get()
+    .then(snap => {
+      const rawBySlug = {};
+      snap.docs.forEach(doc => { rawBySlug[doc.id] = doc.data(); });
+      setGameRegistry(rawBySlug);
+      writeGameCache(rawBySlug);
+      document.dispatchEvent(new CustomEvent('gameregistry:updated', { detail: { games: getAllGames({ includeHidden: true }) } }));
+      return gameRegistry;
+    })
+    .catch(err => {
+      console.warn('[games] โหลดข้อมูลเกมจาก Firestore ไม่ได้ ใช้ค่าสำรอง:', err.message);
+      _gameRegistryPromise = null; // ให้ลองใหม่ได้รอบหน้า
+      return gameRegistry;
+    });
+  return _gameRegistryPromise;
+}
+
+// ============ PUBLIC API ============
+
+/**
+ * ดึง config ของเกม
+ * @param {string} gameId
  * @returns {object} game config (fallback to talesrunner)
  */
 function getGameConfig(gameId) {
-  return GAME_REGISTRY[gameId] || GAME_REGISTRY.talesrunner;
+  return gameRegistry[gameId] || gameRegistry.talesrunner;
+}
+
+/** มีเกมนี้ใน registry ไหม (รวม draft/closed) */
+function hasGame(gameId) {
+  return Object.prototype.hasOwnProperty.call(gameRegistry, gameId);
 }
 
 /**
  * ตรวจหาว่าหน้าเว็บนี้เป็นเกมอะไร
  * อ่านจาก: 1) data-game attribute บน <body>
- *           2) URL path (/nte/, /talesrunner/)
+ *           2) ส่วนแรกของ URL path (/nte/, /talesrunner/, /<slug>)
  *           3) default → talesrunner
  */
 function detectCurrentGame() {
-  // 1. data-game attribute
   const bodyGame = document.body.getAttribute('data-game');
-  if (bodyGame && GAME_REGISTRY[bodyGame]) return bodyGame;
+  if (bodyGame && hasGame(bodyGame)) return bodyGame;
 
-  // 2. URL path
-  const path = window.location.pathname.toLowerCase();
-  if (path.includes('/nte')) return 'nte';
-  if (path.includes('/talesrunner')) return 'talesrunner';
+  const firstSegment = window.location.pathname.toLowerCase().split('/').filter(Boolean)[0] || '';
+  if (hasGame(firstSegment)) return firstSegment;
 
-  // 3. default
   return 'talesrunner';
 }
 
@@ -122,23 +253,20 @@ function detectCurrentGame() {
 function applyGameTheme(gameId) {
   const config = getGameConfig(gameId);
   const root = document.documentElement;
-  for (const [prop, val] of Object.entries(config.theme)) {
-    root.style.setProperty(prop, val);
+  for (const [prop, val] of Object.entries(config.theme || {})) {
+    if (typeof prop === 'string' && prop.startsWith('--') && typeof val === 'string') {
+      root.style.setProperty(prop, val);
+    }
   }
   document.body.setAttribute('data-game', gameId);
 }
 
 /**
- * ดึง list ของเกมทั้งหมดใน registry
+ * ดึง list ของเกม เรียงตาม order
+ * @param {{ includeHidden?: boolean }} [opts] includeHidden = รวม draft/closed (ใช้ในหน้า admin)
  */
-function getAllGames() {
-  return Object.values(GAME_REGISTRY);
-}
-
-/**
- * ดึง theme map ของทุกเกม (backward-compatible กับ GAME_THEMES เดิม)
- */
-const GAME_THEMES = {};
-for (const [id, cfg] of Object.entries(GAME_REGISTRY)) {
-  GAME_THEMES[id] = cfg.theme;
+function getAllGames(opts = {}) {
+  return Object.values(gameRegistry)
+    .filter(g => opts.includeHidden || g.status === 'open')
+    .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 }

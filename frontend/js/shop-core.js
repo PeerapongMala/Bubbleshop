@@ -93,8 +93,11 @@ let categoriesList = []; // { id, name, order }
 const currentGame = typeof detectCurrentGame === 'function' ? detectCurrentGame() : 'talesrunner';
 const currentGameConfig = typeof getGameConfig === 'function' ? getGameConfig(currentGame) : null;
 
-// Apply theme on load
+// Apply theme on load (จาก cache/ค่าตั้งต้น) แล้วอัปเดตอีกรอบเมื่อโหลดข้อมูลเกมจาก Firestore เสร็จ
 if (typeof applyGameTheme === 'function') applyGameTheme(currentGame);
+if (typeof loadGameRegistry === 'function') {
+  loadGameRegistry().then(() => applyGameTheme(currentGame));
+}
 
 // Payment & Coupon State
 let currentPromptPay = "0834405857"; // เปลี่ยนเบอร์พร้อมเพย์รับเงินตรงนี้

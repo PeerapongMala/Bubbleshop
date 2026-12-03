@@ -201,6 +201,11 @@ function setupLogin() {
 
         await loadAdminNames();
 
+        // เกม: owner seed เกมตั้งต้น → โหลดรายชื่อเกมจาก Firestore → จำกัดตัวเลือกตามสิทธิ์
+        if (typeof seedBuiltinGames === 'function') await seedBuiltinGames();
+        if (typeof loadGameRegistry === 'function') await loadGameRegistry({ force: true });
+        if (typeof renderGameFilterOptions === 'function') renderGameFilterOptions();
+
         const rawName = (adminData && adminData.name) || (adminData && adminData.email ? adminData.email.split('@')[0] : '') || (user.email ? user.email.split('@')[0] : 'แอดมิน');
         currentAdminName = resolveAdminName(rawName);
         if (typeof renderAdminStockToggles === 'function') renderAdminStockToggles();

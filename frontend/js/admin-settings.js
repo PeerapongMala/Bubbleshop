@@ -30,10 +30,10 @@ function loadAdminRoles() {
         ? `<button class="btn-table secondary" style="font-size:11px;padding:3px 8px;" data-action="toggleRole" data-uid="${doc.id}" data-role="${role}">${role === 'external' ? 'เป็น Admin' : 'เป็นภายนอก'}</button>`
         : '';
       const adminGames = Array.isArray(d.games) && d.games.length > 0 ? d.games : [];
-      const gamesLabel = role === 'owner' ? 'ทุกเกม' : (adminGames.length > 0 ? adminGames.map(g => g === 'talesrunner' ? 'TR' : g.toUpperCase()).join(', ') : 'TR');
+      const gamesLabel = role === 'owner' ? 'ทุกเกม' : (adminGames.length > 0 ? adminGames.map(gameShortLabel).join(', ') : 'TR');
       const gamesBtn = (isOwner && role !== 'owner')
-        ? `<button class="btn-table secondary" style="font-size:10px;padding:2px 6px;color:#4fc3f7;border-color:#4fc3f7;" data-action="manageGames" data-uid="${doc.id}" data-name="${escapeHtml(displayName)}" data-games="${escapeHtml(adminGames.join(','))}">${gamesLabel}</button>`
-        : `<span style="font-size:11px;color:#aaa;">${gamesLabel}</span>`;
+        ? `<button class="btn-table secondary" style="font-size:10px;padding:2px 6px;color:#4fc3f7;border-color:#4fc3f7;" data-action="manageGames" data-uid="${doc.id}" data-name="${escapeHtml(displayName)}" data-games="${escapeHtml(adminGames.join(','))}">${escapeHtml(gamesLabel)}</button>`
+        : `<span style="font-size:11px;color:#aaa;">${escapeHtml(gamesLabel)}</span>`;
       return `<tr>
         <td style="word-break: break-all;">${escapeHtml(d.email || doc.id)} ${roleLabel}</td>
         <td style="word-break: break-all;">${escapeHtml(d.name || '-')}</td>
@@ -212,10 +212,36 @@ async function editAdminDisplayName(uid, currentName) {
   } catch (e) { showAlert('แก้ชื่อไม่ได้: ' + e.message, 'ผิดพลาด'); }
 }
 
-const ALL_GAMES = [
-  { id: 'talesrunner', label: 'TalesRunner' },
-  { id: 'nte', label: 'NTE (Neverness to Everness)' }
-];
+// รายชื่อเกมที่เลือกให้แอดมินได้ — ดึงจาก registry (รวมร้าน draft/closed)
+function getAdminGameChoices() {
+  return getAllGames({ includeHidden: true }).map(g => ({ id: g.id, label: g.name }));
+}
+
+function gameShortLabel(gameId) {
+  return typeof getGameConfig === 'function' && hasGame(gameId) ? getGameConfig(gameId).shortName : gameId;
+}
+
+// owner login ครั้งแรก: เขียนเกมตั้งต้น (TalesRunner, NTE) ลง Firestore เฉพาะที่ยังไม่มี
+async function seedBuiltinGames() {
+  if (!isOwner) return;
+  try {
+    const snap = await db.collection('games').get();
+    const existing = new Set(snap.docs.map(d => d.id));
+    const missing = Object.values(BUILTIN_GAMES).filter(g => !existing.has(g.id));
+    if (missing.length === 0) return;
+    const batch = db.batch();
+    missing.forEach(g => {
+      const { id, ...data } = g;
+      batch.set(db.collection('games').doc(id), { ...data, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+    });
+    await batch.commit();
+    clearGameCache();
+    console.log('[games] seed เกมตั้งต้นแล้ว:', missing.map(g => g.id).join(', '));
+  } catch (e) {
+    // ยังไม่ได้ deploy rules ของ games → เขียนไม่ได้ ใช้ค่าสำรองต่อไป
+    console.warn('[games] seed ไม่สำเร็จ:', e.message);
+  }
+}
 
 function pickAdminGames(displayName, preselect) {
   return new Promise((resolve) => {
@@ -227,11 +253,11 @@ function pickAdminGames(displayName, preselect) {
 
     const pre = preselect || ['talesrunner'];
     nameEl.textContent = displayName;
-    container.innerHTML = ALL_GAMES.map(g => {
+    container.innerHTML = getAdminGameChoices().map(g => {
       const checked = pre.includes(g.id) ? 'checked' : '';
       return `<label style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 14px;background:rgba(255,255,255,0.05);border-radius:8px;border:1px solid rgba(255,255,255,0.1);">
-        <input type="checkbox" class="admin-game-cb" value="${g.id}" ${checked} style="width:18px;height:18px;accent-color:var(--primary-light, #9b4dca);">
-        <span style="font-size:14px;font-weight:500;">${g.label}</span>
+        <input type="checkbox" class="admin-game-cb" value="${escapeHtml(g.id)}" ${checked} style="width:18px;height:18px;accent-color:var(--primary-light, #9b4dca);">
+        <span style="font-size:14px;font-weight:500;">${escapeHtml(g.label)}</span>
       </label>`;
     }).join('');
     modal.classList.add('active');
@@ -264,7 +290,7 @@ async function openAdminGamesModal(uid, displayName, gamesStr) {
   if (!selected) return;
   try {
     await db.collection('admin_users').doc(uid).update({ games: selected });
-    showToast(`อัปเดตเกมของ "${displayName}" แล้ว: ${selected.map(g => g === 'talesrunner' ? 'TR' : g.toUpperCase()).join(', ')}`);
+    showToast(`อัปเดตเกมของ "${displayName}" แล้ว: ${selected.map(gameShortLabel).join(', ')}`);
   } catch (e) { showAlert('อัปเดตไม่ได้: ' + e.message, 'ผิดพลาด'); }
 }
 

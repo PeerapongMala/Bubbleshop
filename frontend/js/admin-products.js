@@ -2545,34 +2545,53 @@ async function rejectPendingAction(actionId) {
 
 // GAME_THEMES + applyGameTheme → ย้ายไป js/game-config.js แล้ว
 
+// เกมที่แอดมินคนนี้เห็นได้ (owner = ทุกเกม รวม draft/closed)
+function getVisibleAdminGames() {
+  const all = getAllGames({ includeHidden: true });
+  if (typeof currentAdminGames !== 'undefined' && Array.isArray(currentAdminGames)) {
+    return all.filter(g => currentAdminGames.includes(g.id));
+  }
+  return all;
+}
+
+// สร้างตัวเลือกเกมใหม่จาก registry — เรียกซ้ำได้ (หลัง login / หลังโหลด games จาก Firestore)
+function renderGameFilterOptions() {
+  const sel = document.getElementById('gameFilter');
+  if (!sel) return;
+  const games = getVisibleAdminGames();
+  if (games.length === 0) return;
+  sel.innerHTML = games.map(g => {
+    const suffix = g.status === 'draft' ? ' (ร่าง)' : g.status === 'closed' ? ' (ปิด)' : '';
+    return `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name + suffix)}</option>`;
+  }).join('');
+  if (!games.some(g => g.id === currentGameFilter)) {
+    switchGameFilter(games[0].id);
+  }
+  sel.value = currentGameFilter;
+}
+
+function switchGameFilter(gameId) {
+  currentGameFilter = gameId;
+  applyGameTheme(currentGameFilter);
+  productPage = 1;
+  if (_lastProductSnapshot) processProductSnapshot(_lastProductSnapshot);
+  // re-render orders ตามเกมที่เลือก
+  if (typeof _lastPendingSnapshot !== 'undefined' && _lastPendingSnapshot) {
+    const board = document.getElementById('orderBoard');
+    if (board && typeof processOrderSnapshot === 'function') {
+      const combined = { docs: [..._lastPendingSnapshot, ...(_completedOrders || [])] };
+      processOrderSnapshot(combined, board);
+    }
+  }
+}
+
 function setupGameFilter() {
   const sel = document.getElementById('gameFilter');
   if (!sel) return;
-  // จำกัด dropdown ตามเกมที่แอดมินมีสิทธิ์
-  if (typeof currentAdminGames !== 'undefined' && currentAdminGames && Array.isArray(currentAdminGames)) {
-    Array.from(sel.options).forEach(opt => {
-      if (!currentAdminGames.includes(opt.value)) opt.style.display = 'none';
-    });
-    if (!currentAdminGames.includes(currentGameFilter)) {
-      currentGameFilter = currentAdminGames[0] || 'talesrunner';
-    }
-  }
-  sel.value = currentGameFilter;
+  renderGameFilterOptions();
   applyGameTheme(currentGameFilter);
-  sel.addEventListener('change', () => {
-    currentGameFilter = sel.value;
-    applyGameTheme(currentGameFilter);
-    productPage = 1;
-    if (_lastProductSnapshot) processProductSnapshot(_lastProductSnapshot);
-    // re-render orders ตามเกมที่เลือก
-    if (typeof _lastPendingSnapshot !== 'undefined' && _lastPendingSnapshot) {
-      const board = document.getElementById('orderBoard');
-      if (board && typeof processOrderSnapshot === 'function') {
-        const combined = { docs: [..._lastPendingSnapshot, ...(_completedOrders || [])] };
-        processOrderSnapshot(combined, board);
-      }
-    }
-  });
+  sel.addEventListener('change', () => switchGameFilter(sel.value));
+  document.addEventListener('gameregistry:updated', renderGameFilterOptions);
 }
 
 function setupGameTypeToggle() {

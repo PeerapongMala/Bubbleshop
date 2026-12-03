@@ -11,6 +11,32 @@ service cloud.firestore {
       );
     }
 
+    // Owner = Master UID หรือ admin_users ที่ role == 'owner'
+    function isOwner() {
+      return request.auth != null && (
+        request.auth.uid == 'yh9dSe2xjKPmDFcJFOcnZRex0Zi1' ||
+        (exists(/databases/$(database)/documents/admin_users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'owner')
+      );
+    }
+
+    // ============ GAMES (ร้านของแต่ละเกม) ============
+    // ทุกคนอ่านได้ (หน้าร้าน/หน้าแรกใช้) | owner เท่านั้นที่สร้าง/แก้ได้ | ห้ามลบ (ปิดร้านด้วย status: 'closed')
+    match /games/{slug} {
+      allow read: if true;
+      allow create, update: if isOwner()
+                            && slug.matches('^[a-z0-9][a-z0-9-]{1,30}$')
+                            && request.resource.data.name is string
+                            && request.resource.data.name.size() > 0
+                            && request.resource.data.name.size() <= 60
+                            && request.resource.data.type in ['item', 'account']
+                            && request.resource.data.status in ['draft', 'open', 'closed']
+                            && (!('theme' in request.resource.data) || request.resource.data.theme is map)
+                            // เปลี่ยนแม่แบบร้านหลังสร้างไม่ได้ (สินค้า/order ผูกกับ type)
+                            && (resource == null || request.resource.data.type == resource.data.type);
+      allow delete: if false;
+    }
+
     // ระบบจัดการแอดมิน
     match /admin_users/{uid} {
       allow read, write: if isAdmin();
