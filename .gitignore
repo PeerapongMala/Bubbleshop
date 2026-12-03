@@ -2,21 +2,22 @@
 .claude/
 node_modules/
 bug/
-md/
 fix-images.html
 storage.rules
 
 # Secrets - DO NOT commit
-js/firebase-config.js
+frontend/js/firebase-config.js
 setup-admin.html
 
-# Test files
-test-order.html
-clear-orders.html
+# Personal notes
+docs/notes/
 review-*.md
 REVIEW.md
 TODO-SECURITY.md
-prompt.md
+
+# Local test pages (write to production Firestore)
+tools/test-order.html
+tools/clear-orders.html
 
 # Playwright / E2E test artifacts
 .playwright-mcp/
@@ -25,7 +26,7 @@ test-results/
 tests/
 playwright.config.js
 
-# Images
+# Images — ignore stray screenshots, but track real site assets
 *.png
-assets/*.png
-!screenshots/*.png
+!frontend/pic/*.png
+!docs/screenshots/*.png
