@@ -142,6 +142,30 @@
       border-color: rgba(84,231,255,0.4);
     }
 
+    /* ร้านที่สร้างจาก admin — สีมาจาก theme ของเกม (--card-accent) */
+    .game-card.custom::before {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--card-accent) 16%, transparent), rgba(255,255,255,0.03));
+    }
+
+    .game-card.custom:hover {
+      border-color: color-mix(in srgb, var(--card-accent) 45%, transparent);
+    }
+
+    .game-card.custom .game-badge {
+      background: var(--card-accent);
+      color: #0a0a1a;
+    }
+
+    .game-card.custom .game-enter {
+      background: color-mix(in srgb, var(--card-accent) 14%, transparent);
+      color: var(--card-accent);
+      border: 1px solid color-mix(in srgb, var(--card-accent) 35%, transparent);
+    }
+
+    .game-card.custom:hover .game-enter {
+      background: color-mix(in srgb, var(--card-accent) 26%, transparent);
+    }
+
     .game-card-header {
       display: flex;
       align-items: center;
@@ -301,6 +325,70 @@
       </a>
     </div>
   </div>
+
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js"></script>
+  <script src="/js/game-config.js"></script>
+  <script>
+    "use strict";
+
+    // การ์ด 2 ร้านเดิมอยู่ใน HTML แล้ว (ใช้ได้แม้โหลด Firestore ไม่ได้)
+    // ตรงนี้: ซ่อนร้านที่ไม่ได้เปิด + เติมการ์ดร้านใหม่ที่สร้างจาก admin
+    const ARROW_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+
+    const DEFAULT_COPY = {
+      item: { subtitle: (g) => "ไอเทมเกม " + g.name, desc: "ไอเทมพร้อมส่ง สั่งและจ่ายผ่าน PromptPay ได้เลย ทีมแอดมินส่งของให้ในเกม" },
+      account: { subtitle: () => "ขายไอดีเกม", desc: "ไอดีพร้อมข้อมูลครบ ดูรายละเอียดและรูปก่อนจองได้ แอดมินติดต่อกลับหลังจอง" }
+    };
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text != null) node.textContent = text;
+      return node;
+    }
+
+    function buildCard(game) {
+      const copy = DEFAULT_COPY[game.type] || DEFAULT_COPY.item;
+      const card = el("a", "game-card custom");
+      card.href = "/" + game.id;
+      card.id = "card-" + game.id;
+      const accent = (game.theme && game.theme["--accent"]) || "#ff69b4";
+      card.style.setProperty("--card-accent", accent);
+
+      const header = el("div", "game-card-header");
+      header.appendChild(el("div", "game-badge", game.shortName || game.name.slice(0, 3)));
+      const titles = el("div");
+      titles.appendChild(el("div", "game-title", game.name));
+      titles.appendChild(el("div", "game-subtitle", game.tagline || copy.subtitle(game)));
+      header.appendChild(titles);
+
+      const enter = el("span", "game-enter", "เข้าร้าน " + (game.shortName || game.name) + " ");
+      enter.insertAdjacentHTML("beforeend", ARROW_SVG);
+
+      card.append(header, el("p", "game-desc", game.description || copy.desc), enter);
+      return card;
+    }
+
+    function renderGameCards() {
+      const grid = document.querySelector(".games-grid");
+      const openIds = new Set(getAllGames().map((g) => g.id));
+      // ร้านเดิมที่ owner ปิด/ร่างไว้ → ซ่อนการ์ด
+      grid.querySelectorAll(".game-card:not(.custom)").forEach((card) => {
+        const id = card.id.replace("card-", "");
+        card.style.display = hasGame(id) && !openIds.has(id) ? "none" : "";
+      });
+      grid.querySelectorAll(".game-card.custom").forEach((card) => card.remove());
+      getAllGames()
+        .filter((g) => !document.getElementById("card-" + g.id))
+        .forEach((g) => grid.appendChild(buildCard(g)));
+    }
+
+    loadGameRegistry().then(renderGameCards);
+  </script>
 
   <footer class="footer">
     <p>BubbleShop &copy; 2024–2026 &mdash; <a href="https://www.facebook.com/p.peerapong.2024" target="_blank" rel="noopener">FB: P'Peerapong</a></p>
