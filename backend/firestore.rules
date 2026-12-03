@@ -47,6 +47,22 @@ service cloud.firestore {
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
     }
 
+    // สินค้าแบบ "ไอดีชิ้นเดียว" ดูจาก type ของสินค้า
+    // (สินค้าเก่าที่ยังไม่มี type: ใช้ game == 'nte' แบบเดิม)
+    function isAccountItem(item) {
+      return item.get('type', '') == 'account'
+          || (item.get('type', '') == '' && item.get('game', '') == 'nte');
+    }
+
+    // สั่งซื้อได้เฉพาะร้านที่เปิดอยู่ (games/{slug}.status == 'open')
+    // ถ้ายังไม่มี doc ของเกม (ก่อน owner login ครั้งแรกเพื่อ seed) → อนุญาตเฉพาะ 2 ร้านเดิม
+    function isOrderableGame(game) {
+      let gamePath = /databases/$(database)/documents/games/$(game);
+      return exists(gamePath)
+          ? get(gamePath).data.status == 'open'
+          : game in ['talesrunner', 'nte'];
+    }
+
     // ============ ITEMS ============
     match /items/{itemId} {
       allow read: if true;
@@ -55,11 +71,11 @@ service cloud.firestore {
       // ลูกค้า TR: แก้ได้แค่ stock (ลดลงเท่านั้น)
       // ลูกค้า NTE: แก้ได้แค่ accountStatus (available → reserved)
       allow update: if isAdmin()
-                    || (resource.data.game != 'nte'
+                    || (!isAccountItem(resource.data)
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
                         && request.resource.data.stock >= 0
                         && request.resource.data.stock < resource.data.stock)
-                    || (resource.data.game == 'nte'
+                    || (isAccountItem(resource.data)
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus'])
                         && resource.data.accountStatus == 'available'
                         && request.resource.data.accountStatus == 'reserved');
@@ -84,6 +100,8 @@ service cloud.firestore {
       // ลูกค้าสร้าง order ได้ (ต้องผ่าน validation) — totalPrice >= 0 รองรับคูปอง 100%
       allow create: if request.resource.data.keys().hasAll(['facebook', 'characterName', 'items', 'totalPrice', 'status', '_hp'])
                     && request.resource.data._hp == ''
+                    && (!('game' in request.resource.data)
+                        || (request.resource.data.game is string && isOrderableGame(request.resource.data.game)))
                     && request.resource.data.facebook is string
                     && request.resource.data.facebook.size() >= 3
                     && request.resource.data.facebook.size() <= 100

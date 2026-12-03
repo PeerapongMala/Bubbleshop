@@ -414,14 +414,8 @@
       <div class="modal">
         <h2>เพิ่มสินค้าใหม่</h2>
 
-        <!-- Game Type Selector -->
-        <div class="form-group">
-          <label>ประเภท</label>
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn-game-type active" id="addTypeTR" data-game="talesrunner">TalesRunner (ไอเทม)</button>
-            <button type="button" class="btn-game-type" id="addTypeNTE" data-game="nte">NTE (ไอดีเกม)</button>
-          </div>
-        </div>
+        <!-- ร้านที่จะเพิ่มสินค้า (ตามเกมที่เลือกใน header) -->
+        <p class="add-product-target" id="addProductTarget" style="margin:0 0 14px;color:#ccc;font-size:14px;"></p>
 
         <!-- === TR Fields === -->
         <div id="trFields">

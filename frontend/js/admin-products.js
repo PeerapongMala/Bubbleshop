@@ -3,7 +3,8 @@ const _toggleLock = new Set();
 
 // ============ GAME FILTER ============
 let currentGameFilter = 'talesrunner';
-let addProductGameType = 'talesrunner';
+let addProductGame = 'talesrunner'; // ร้านที่กำลังเพิ่มสินค้า
+let addProductGameType = 'item';    // รูปแบบร้าน: 'item' | 'account'
 let nteImages = []; // base64 array for NTE listing
 
 // ============ PAGINATION ============
@@ -1493,7 +1494,7 @@ function setupImageUploadArea(areaId, inputId, previewId, textId, onSelect) {
 
 // ============ ADD PRODUCT ============
 async function addProduct() {
-  if (addProductGameType === 'nte') { addNteAccount(); return; }
+  if (addProductGameType === 'account') { addNteAccount(); return; }
   clearFieldErrors();
   const name = document.getElementById('pName').value.trim();
   const price = parseFloat(document.getElementById('pPrice').value);
@@ -1523,7 +1524,7 @@ async function addProduct() {
     const bundleQty = parseInt(document.getElementById('pBundleQty').value) || 0;
     const selectedCats = getSelectedCategories('addProductCategories');
     const newItem = {
-      game: 'talesrunner',
+      game: addProductGame,
       type: 'item',
       name,
       price,
@@ -1583,14 +1584,14 @@ function openAddProductModal() {
   renderNteImagePreviews();
 
   // ตั้ง game type ตาม filter ปัจจุบัน
-  addProductGameType = currentGameFilter;
-  const btnTR = document.getElementById('addTypeTR');
-  const btnNTE = document.getElementById('addTypeNTE');
-  if (btnTR) btnTR.classList.toggle('active', addProductGameType === 'talesrunner');
-  if (btnNTE) btnNTE.classList.toggle('active', addProductGameType === 'nte');
-  document.getElementById('trFields').style.display = addProductGameType === 'talesrunner' ? '' : 'none';
-  document.getElementById('nteFields').style.display = addProductGameType === 'nte' ? '' : 'none';
-  document.getElementById('addProductBtn').textContent = addProductGameType === 'nte' ? 'สร้าง Listing' : 'เพิ่มสินค้า';
+  addProductGame = currentGameFilter;
+  addProductGameType = getGameConfig(addProductGame).type;
+  const isAccount = addProductGameType === 'account';
+  const target = document.getElementById('addProductTarget');
+  if (target) target.textContent = 'เพิ่มใน: ' + getGameConfig(addProductGame).name + (isAccount ? ' (ขายไอดี)' : ' (ขายไอเทม)');
+  document.getElementById('trFields').style.display = isAccount ? 'none' : '';
+  document.getElementById('nteFields').style.display = isAccount ? '' : 'none';
+  document.getElementById('addProductBtn').textContent = isAccount ? 'สร้าง Listing' : 'เพิ่มสินค้า';
 
   // Reset NTE fields
   if (document.getElementById('ntePrice')) document.getElementById('ntePrice').value = '';
@@ -2594,24 +2595,6 @@ function setupGameFilter() {
   document.addEventListener('gameregistry:updated', renderGameFilterOptions);
 }
 
-function setupGameTypeToggle() {
-  const btnTR = document.getElementById('addTypeTR');
-  const btnNTE = document.getElementById('addTypeNTE');
-  if (!btnTR || !btnNTE) return;
-
-  function setGameType(game) {
-    addProductGameType = game;
-    btnTR.classList.toggle('active', game === 'talesrunner');
-    btnNTE.classList.toggle('active', game === 'nte');
-    document.getElementById('trFields').style.display = game === 'talesrunner' ? '' : 'none';
-    document.getElementById('nteFields').style.display = game === 'nte' ? '' : 'none';
-    document.getElementById('addProductBtn').textContent = game === 'nte' ? 'สร้าง Listing' : 'เพิ่มสินค้า';
-  }
-
-  btnTR.addEventListener('click', () => setGameType('talesrunner'));
-  btnNTE.addEventListener('click', () => setGameType('nte'));
-}
-
 function setupNtePaste() {
   const area = document.getElementById('ntePasteArea');
   const fileInput = document.getElementById('nteImageFile');
@@ -2628,7 +2611,7 @@ function setupNtePaste() {
 
   document.addEventListener('paste', (e) => {
     if (!document.getElementById('addProductModal').classList.contains('active')) return;
-    if (addProductGameType !== 'nte') return;
+    if (addProductGameType !== 'account') return;
     const items = e.clipboardData && e.clipboardData.items;
     if (!items) return;
     for (const item of items) {
@@ -2693,7 +2676,7 @@ async function addNteAccount() {
 
   try {
     const listing = {
-      game: 'nte',
+      game: addProductGame,
       type: 'account',
       price,
       diamonds,
