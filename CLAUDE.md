@@ -28,7 +28,8 @@ E-commerce web app for selling game items (TalesRunner) and game accounts (NTE: 
 │   ├── talesrunner/index.html  # Item-store template (TalesRunner + every type=item store)
 │   ├── nte/index.html          # Account-store template (NTE + every type=account store; self-contained script)
 │   ├── css/
-│   │   ├── style.css           # TalesRunner + admin styles
+│   │   ├── style.css           # TalesRunner + admin base styles (shared with storefront)
+│   │   ├── admin.css           # Admin-only redesign layer (NTE look, accent per store) — loaded after style.css
 │   │   └── style-nte.css       # NTE design language
 │   ├── js/
 │   │   ├── firebase-config.js  # Firebase init (gitignored, copy from .example)
@@ -46,6 +47,7 @@ E-commerce web app for selling game items (TalesRunner) and game accounts (NTE: 
 │   │   ├── admin-settings.js   # Admin: roles, shop settings, coupons, seeds built-in games
 │   │   ├── admin-stores.js     # Admin: stores tab (open a new game store, edit, open/close)
 │   │   ├── modal-alert.js      # Shared: modal alerts, toasts, quota handling
+│   │   ├── admin-icons.js      # Admin: SVG icon set (adminIcon(), <i data-icon>) — no emoji icons
 │   │   └── no-devtools.js      # Anti-devtools (prod only)
 │   └── pic/                    # Static images used by the pages
 ├── backend/

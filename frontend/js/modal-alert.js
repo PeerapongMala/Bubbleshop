@@ -272,13 +272,13 @@ function showQuotaBanner() {
     banner.id = 'quotaBanner';
     banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#ff1744;color:#fff;padding:12px 16px;text-align:center;font-size:14px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,0.3);';
     banner.innerHTML = `
-      ⚠️ Quota saving mode — ปิด real-time อัตโนมัติเพื่อประหยัด quota<br>
+      Quota saving mode — ปิด real-time อัตโนมัติเพื่อประหยัด quota<br>
       <span style="font-size:13px;font-weight:400;">
         Quota กลับมาใน <strong id="quotaCountdown" style="font-variant-numeric:tabular-nums;">--:--:--</strong>
         <span style="color:#ffcdd2;font-size:11px;">(รีเซ็ตทุกวัน ${thaiHour}:00 น.)</span>
       </span><br>
       <span style="font-size:12px;font-weight:400;">
-        <button onclick="if(typeof manualRefresh==='function')manualRefresh();" style="background:#fff;color:#ff1744;border:none;padding:4px 12px;border-radius:4px;cursor:pointer;font-weight:600;margin:4px 6px 0;">🔄 Refresh ข้อมูล</button>
+        <button onclick="if(typeof manualRefresh==='function')manualRefresh();" style="background:#fff;color:#ff1744;border:none;padding:4px 12px;border-radius:4px;cursor:pointer;font-weight:600;margin:4px 6px 0;">โหลดข้อมูลใหม่</button>
         แก้ถาวร: อัพเกรดเป็น Blaze plan →
         <a href="https://console.firebase.google.com" target="_blank" style="color:#fff;text-decoration:underline;">Firebase Console</a>
       </span>
@@ -366,7 +366,7 @@ function handleQuotaError(err, context) {
     enterQuotaSavingMode();
     showAlert(
       'Quota ใกล้หมด — ระบบเปลี่ยนเป็นโหมดประหยัดอัตโนมัติ\nกดปุ่ม Refresh เพื่อโหลดข้อมูลใหม่\n\nแก้ถาวร: อัพเกรด Blaze plan ที่ Firebase Console',
-      '⚠️ Quota Saving Mode'
+      'Quota Saving Mode'
     );
     return true;
   }
@@ -416,7 +416,7 @@ function renderOfflineQueue() {
   container.style.display = 'block';
   container.innerHTML = `
     <div style="background:#1a1a2e;border:2px solid #ff9800;border-radius:8px;padding:12px;margin-bottom:16px;">
-      <div style="color:#ff9800;font-weight:600;margin-bottom:8px;">📋 รอ Sync (${queue.length} รายการ) <button class="btn-primary" style="width:auto;padding:4px 12px;font-size:12px;float:right;" onclick="syncOfflineQueue()">🔄 Sync ทั้งหมด</button></div>
+      <div style="color:#ff9800;font-weight:600;margin-bottom:8px;">รอ Sync (${queue.length} รายการ) <button class="btn-primary" style="width:auto;padding:4px 12px;font-size:12px;float:right;" onclick="syncOfflineQueue()">🔄 Sync ทั้งหมด</button></div>
       ${queue.map((q, i) => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid #333;font-size:13px;">
           <span>FB: ${escapeHtml(q.facebook)} | ${escapeHtml(q.characterName)} | ส่งโดย: ${escapeHtml(q.adminName)} | ${q.deliverItems.map(d => escapeHtml(d.name) + ' x' + d.qty).join(', ')}</span>
@@ -520,7 +520,7 @@ async function syncOfflineQueue() {
   renderOfflineQueue();
 
   if (fail === 0) {
-    showAlert(`Sync สำเร็จทั้งหมด ${success} รายการ!`, '✅ Sync เสร็จ');
+    showAlert(`Sync สำเร็จทั้งหมด ${success} รายการ!`, 'Sync เสร็จ');
     _quotaSaving = false;
   } else if (errors.length > 0) {
     // แจ้ง error แต่ละรายการ พร้อมปุ่ม force ลบ

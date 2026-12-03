@@ -18,10 +18,10 @@ function loadAdminRoles() {
       const d = doc.data();
       const role = d.role || 'admin';
       const roleLabel = role === 'owner'
-        ? '<span style="color:#ffeb3b;font-size:11px;font-weight:600;">👑 Owner</span>'
+        ? '<span class="role-chip role-owner">' + adminIcon('crown', 12) + ' Owner</span>'
         : role === 'external'
-          ? '<span style="color:#ff9800;font-size:11px;font-weight:600;">ภายนอก</span>'
-          : '<span style="color:#4fc3f7;font-size:11px;">Admin</span>';
+          ? '<span class="role-chip role-external">ภายนอก</span>'
+          : '<span class="role-chip role-admin">Admin</span>';
       const displayName = d.displayName || d.name || '-';
       const editBtn = isOwner
         ? `<button class="btn-table secondary" style="font-size:11px;padding:3px 8px;" data-action="editDisplayName" data-uid="${doc.id}" data-current="${escapeHtml(displayName)}">แก้ไข</button>`
@@ -557,6 +557,8 @@ function processOrderSnapshot(snapshot, board) {
   document.getElementById('pendingCounter').textContent = 'รอดำเนินการ: ' + pending + (delayedCount > 0 ? ` (+${delayedCount} รอคิว)` : '');
   document.getElementById('completedCounter').textContent = 'เสร็จแล้ว: ' + completed;
   document.getElementById('cancelledCounter').textContent = 'ยกเลิก: ' + cancelled;
+  const tabCount = document.getElementById('pendingTabCount');
+  if (tabCount) { tabCount.textContent = pending > 99 ? '99+' : String(pending); tabCount.hidden = pending === 0; }
 
   updateFaviconAndTitle(pending);
 
@@ -587,7 +589,9 @@ function processOrderSnapshot(snapshot, board) {
   }
 
   if (docs.length === 0) {
-    board.innerHTML = '<p style="color:#aaa;text-align:center;">ยังไม่มี order</p>';
+    board.innerHTML = '<p class="admin-empty">ยังไม่มีออเดอร์</p>';
+    if (typeof applyOrderFilter === 'function') applyOrderFilter();
+    if (typeof updateRevenueSummary === 'function') updateRevenueSummary(docs);
     return;
   }
 
@@ -620,19 +624,20 @@ function processOrderSnapshot(snapshot, board) {
     const fbEscaped = escapeHtml(order.facebook);
 
     return `
-      <div class="admin-order-card ${isNew ? 'order-new' : ''}" data-order-id="${docId}">
-        ${isOwner ? `<button class="btn-delete-order" data-action="deleteOrder" data-id="${docId}" title="ลบ order">&times;</button>` : ''}
+      <div class="admin-order-card order-${escapeHtml(status)} ${isNew ? 'order-new' : ''}" data-order-id="${docId}" data-status="${escapeHtml(status)}">
+        ${isOwner ? `<button class="btn-delete-order" data-action="deleteOrder" data-id="${docId}" title="ลบ order" aria-label="ลบ order">${adminIcon('x', 14)}</button>` : ''}
         ${isNew ? '<span class="new-badge">ใหม่</span>' : ''}
         <div class="admin-order-header">
-          <span style="font-weight:600;color:#e0b0ff;">#${orderNum}</span>
-          <span style="font-weight:600;">FB: ${fbEscaped}</span>
-          <span style="font-size:13px;color:#aaa;">${date}</span>
+          <span class="order-num">#${orderNum}</span>
+          <span class="order-fb">FB: ${fbEscaped}</span>
+          <span class="order-status-badge ${status}">${status === 'pending' ? 'รอดำเนินการ' : status === 'completed' ? 'เสร็จแล้ว' : 'ยกเลิก'}</span>
+          <span class="order-date">${date}</span>
         </div>
         <div class="admin-order-info">
           <div>ตัวละคร: <strong>${escapeHtml(order.characterName)}</strong></div>
-          ${order.couponCode ? `<div style="color:#ffeb3b; font-size:13px; margin-top:3px;">🎟️ คูปอง: ${escapeHtml(order.couponCode)} (-${formatPrice(order.discountAmount)} บาท)</div>` : ''}
+          ${order.couponCode ? `<div class="order-coupon">${adminIcon('ticket', 14)} คูปอง ${escapeHtml(order.couponCode)} (-${formatPrice(order.discountAmount)} บาท)</div>` : ''}
           <div style="margin-top:8px;">${itemsText}</div>
-          <div style="color:#ff69b4;font-weight:600;margin-top:8px;">
+          <div class="order-total">
             รวม ${formatPrice(order.totalPrice)} บาท
             ${order.originalPrice && order.originalPrice !== order.totalPrice ? `<span style="text-decoration:line-through;color:#aaa;font-size:12px;margin-left:5px;">${formatPrice(order.originalPrice)}</span>` : ''}
           </div>
@@ -642,15 +647,15 @@ function processOrderSnapshot(snapshot, board) {
           </div>
         </div>
         <div class="admin-order-actions">
-          <span class="order-status-badge ${status}">${status === 'pending' ? 'รอดำเนินการ' : status === 'completed' ? 'เสร็จแล้ว' : 'ยกเลิก'}</span>
-          ${status === 'pending' ? `<button class="btn-order-action btn-order-complete" data-action="deliver" data-id="${docId}">&#128666; ส่งของ</button>` : ''}
-          ${status === 'pending' ? `<button class="btn-order-action btn-order-cancel" data-action="cancel" data-id="${docId}">&#10005; ยกเลิก</button>` : ''}
+          ${status === 'pending' ? `<button class="btn-order-action btn-order-complete" data-action="deliver" data-id="${docId}">${adminIcon('truck', 15)} ส่งของ</button>` : ''}
+          ${status === 'pending' ? `<button class="btn-order-action btn-order-cancel" data-action="cancel" data-id="${docId}">${adminIcon('x', 15)} ยกเลิก</button>` : ''}
           ${status === 'pending' && !bannedSet.has((order.facebook || '').toLowerCase()) ? `<button class="btn-order-action btn-order-ban" data-action="ban" data-fb="${fbEscaped}">BAN</button>` : ''}
         </div>
       </div>
     `;
   }).join('');
 
+  if (typeof applyOrderFilter === 'function') applyOrderFilter();
   if (typeof updateRevenueSummary === 'function') updateRevenueSummary(docs);
   if (typeof renderOfflineQueue === 'function') renderOfflineQueue();
 }
@@ -800,14 +805,14 @@ function listenShopToggle() {
     // อัปเดต UI ของปุ่มบอกสถานะด้านบน
     if (mode === 'force_open') {
       btn.className = 'btn-shop-toggle open';
-      btn.textContent = '🟢 บังคับเปิดตลอด';
+      btn.textContent = 'บังคับเปิดตลอด';
     } else if (mode === 'force_close') {
       btn.className = 'btn-shop-toggle closed';
-      btn.textContent = '🔴 บังคับปิดร้าน';
+      btn.textContent = 'บังคับปิดร้าน';
     } else {
       const inHours = isWithinShopHours();
       btn.className = 'btn-shop-toggle ' + (inHours ? 'open' : 'closed');
-      btn.textContent = inHours ? '🕒 ร้านเปิดอยู่ (Auto)' : '🕒 ร้านปิดอยู่ (Auto)';
+      btn.textContent = inHours ? 'ร้านเปิดอยู่ (Auto)' : 'ร้านปิดอยู่ (Auto)';
     }
   }
 
@@ -1030,9 +1035,9 @@ function setupPayModeToggle() {
   btn.style.display = '';
 
   const labels = {
-    both: '🟢 ชำระ: ลูกค้าเลือก',
-    pay_only: '💳 ชำระ: โอนเท่านั้น',
-    order_only: '📋 ชำระ: สั่งก่อนเท่านั้น'
+    both: 'ลูกค้าเลือกเอง',
+    pay_only: 'โอนเท่านั้น',
+    order_only: 'สั่งก่อนเท่านั้น'
   };
   const colors = {
     both: { bg: 'rgba(76,175,80,0.15)', color: '#4CAF50', border: '#4CAF50' },
@@ -1331,7 +1336,7 @@ function loadDiscordSettings() {
       showAlert('ส่งไม่ได้: ' + e.message, 'ทดสอบล้มเหลว');
     } finally {
       testBtn.disabled = false;
-      testBtn.textContent = '🔔 ทดสอบ';
+      testBtn.textContent = 'ทดสอบ';
     }
   });
 }

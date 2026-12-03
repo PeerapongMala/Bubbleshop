@@ -9,6 +9,7 @@ let nteImages = []; // base64 array for NTE listing
 
 // ============ PAGINATION ============
 let productPage = 1;
+let productSearchQuery = ''; // ค้นหาชื่อสินค้า (หน้า admin)
 const PRODUCTS_PER_PAGE = 20;
 let _lastProductSnapshot = null;
 let showArchive = false; // toggle คลังเก็บ
@@ -91,7 +92,9 @@ function processProductSnapshot(snapshot) {
     }
 
     // กรองตามเกมที่เลือก (items ที่ไม่มี game field ถือว่าเป็น talesrunner)
-    const gameFiltered = allProducts.filter(item => (item.game || 'talesrunner') === currentGameFilter);
+    const searchQ = productSearchQuery.trim().toLowerCase();
+    const gameFiltered = allProducts.filter(item => (item.game || 'talesrunner') === currentGameFilter
+      && (!searchQ || String(item.name || '').toLowerCase().includes(searchQ)));
 
     // แยกไอเทมที่เปิดอยู่ vs คลังเก็บ (ปิดอยู่)
     let activeProducts = gameFiltered.filter(item => item.active !== false);
@@ -126,20 +129,20 @@ function processProductSnapshot(snapshot) {
         const sellPrice = item.promoPrice != null ? item.promoPrice : item.price; const ec = item.externalCut || calcExternalCut(sellPrice);
         promoExtra = `<div style="font-size:10px;color:#4CAF50;margin-top:2px;">คุณได้ ${formatPrice(ec)} ฿</div>`;
       }
-      const shareBtn = isOwner ? `<button class="badge-btn" data-action="toggleShare" data-id="${item.id}" data-shared="${!!item.sharedWithExternal}" title="${item.sharedWithExternal ? 'ยกเลิกแชร์กับภายนอก' : 'แชร์ให้แอดมินภายนอกเห็น'}" style="color:${item.sharedWithExternal ? '#ff9800' : '#555'}">${item.sharedWithExternal ? '🔗' : '🔒'}</button>` : '';
+      const shareBtn = isOwner ? `<button class="badge-btn" data-action="toggleShare" data-id="${item.id}" data-shared="${!!item.sharedWithExternal}" title="${item.sharedWithExternal ? 'ยกเลิกแชร์กับภายนอก' : 'แชร์ให้แอดมินภายนอกเห็น'}" aria-label="${item.sharedWithExternal ? 'ยกเลิกแชร์กับภายนอก' : 'แชร์ให้แอดมินภายนอกเห็น'}" style="color:${item.sharedWithExternal ? '#ffb347' : '#8a8aa3'}">${adminIcon(item.sharedWithExternal ? 'link' : 'lock', 15)}</button>` : '';
       let activeBtn;
       if (isOwner) {
         // Owner: toggle product-level active (ซ่อน/โชว์ product ทั้งตัว)
-        activeBtn = `<button class="badge-btn" data-action="toggleActive" data-id="${item.id}" data-active="${isActive}" title="${isActive ? 'ปิดสินค้า' : 'เปิดสินค้า'}" style="color:${isActive ? '#4CAF50' : '#ff4444'}">${isActive ? '👁' : '🚫'}</button>`;
+        activeBtn = `<button class="badge-btn" data-action="toggleActive" data-id="${item.id}" data-active="${isActive}" title="${isActive ? 'ปิดสินค้า' : 'เปิดสินค้า'}" aria-label="${isActive ? 'ปิดสินค้า' : 'เปิดสินค้า'}" style="color:${isActive ? '#57ff9a' : '#ff5b6e'}">${adminIcon(isActive ? 'eye' : 'eyeOff', 15)}</button>`;
       } else if (isMyProduct(item)) {
         // Non-owner: toggle เฉพาะ stock ของตัวเอง (ดึงออก/ใส่กลับ) — ไม่แตะ active
         const myHeld = Number((item.adminClosedStock || {})[currentAdminName]) || 0;
         const myActiveStock = Number((item.adminStock || {})[currentAdminName]) || 0;
         const myStockClosed = myHeld > 0;
         const myTitle = myStockClosed ? `ใส่ stock กลับ (${myHeld})` : `ปิด stock ของคุณ (${myActiveStock})`;
-        activeBtn = `<button class="badge-btn" data-action="toggleMyStock" data-id="${item.id}" title="${myTitle}" style="color:${myStockClosed ? '#ff4444' : '#4CAF50'}">${myStockClosed ? '🚫' : '👁'}</button>`;
+        activeBtn = `<button class="badge-btn" data-action="toggleMyStock" data-id="${item.id}" title="${myTitle}" aria-label="${myTitle}" style="color:${myStockClosed ? '#ff5b6e' : '#57ff9a'}">${adminIcon(myStockClosed ? 'eyeOff' : 'eye', 15)}</button>`;
       } else {
-        activeBtn = `<span style="color:${isActive ? '#4CAF50' : '#ff4444'};font-size:13px;">${isActive ? '👁' : '🚫'}</span>`;
+        activeBtn = `<span style="color:${isActive ? '#57ff9a' : '#ff5b6e'};display:inline-flex;" title="${isActive ? 'เปิดขายอยู่' : 'ปิดอยู่'}">${adminIcon(isActive ? 'eye' : 'eyeOff', 15)}</span>`;
       }
       return `
         <tr data-id="${item.id}" style="${rowStyle}">
@@ -156,7 +159,7 @@ function processProductSnapshot(snapshot) {
           <td data-label="Stock" style="font-weight:600;text-align:center;">${Number(item.stock) || 0}</td>
           <td data-label="ขายได้" style="text-align:center;color:#4fc3f7;">${Number(item.soldCount) || 0}</td>
           <td data-label="เพิ่ม/ลด" style="text-align:center;"><div class="stock-btn-group"><button class="btn-stock-add" data-action="addStock" data-id="${item.id}" data-name="${escapeHtml(item.name)}">+</button><button class="btn-stock-reduce" data-action="reduceStock" data-id="${item.id}" data-name="${escapeHtml(item.name)}">-</button></div></td>
-          <td data-label="ประวัติ" style="text-align:center;"><button class="btn-icon" data-action="stockHistory" data-id="${item.id}" data-name="${escapeHtml(item.name)}">&#128065;</button></td>
+          <td data-label="ประวัติ" style="text-align:center;"><button class="btn-icon" data-action="stockHistory" data-id="${item.id}" data-name="${escapeHtml(item.name)}" title="ประวัติ stock" aria-label="ประวัติ stock">${adminIcon('history', 15)}</button></td>
           <td data-label="จัดการ" style="text-align:center;white-space:nowrap;">
             <button class="btn-icon" data-action="edit" data-id="${item.id}" data-name="${escapeHtml(item.name)}" data-price="${Number(item.price) || 0}" data-image="${escapeHtml(item.image || '')}" title="แก้ไข"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
             <button class="btn-icon btn-icon-danger" data-action="delete" data-id="${item.id}" title="ลบ"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
@@ -204,11 +207,11 @@ function processProductSnapshot(snapshot) {
 function renderProductPagination(totalPages, totalCount) {
   const container = document.getElementById('productPagination');
   if (!container) return;
-  if (totalPages <= 1) { container.innerHTML = `<span style="color:#aaa;font-size:12px;">สินค้าทั้งหมด ${totalCount} รายการ</span>`; return; }
+  if (totalPages <= 1) { container.innerHTML = `<span class="pagination-info">${productSearchQuery.trim() ? 'พบ' : 'สินค้าทั้งหมด'} ${totalCount} รายการ</span>`; return; }
   container.innerHTML = `
-    <button class="btn-secondary" style="width:auto;padding:4px 12px;font-size:12px;" ${productPage <= 1 ? 'disabled' : ''} onclick="productPage--;processProductSnapshot(_lastProductSnapshot);">&#9664;</button>
-    <span style="color:#e0b0ff;font-size:13px;">หน้า ${productPage}/${totalPages} (${totalCount} รายการ)</span>
-    <button class="btn-secondary" style="width:auto;padding:4px 12px;font-size:12px;" ${productPage >= totalPages ? 'disabled' : ''} onclick="productPage++;processProductSnapshot(_lastProductSnapshot);">&#9654;</button>
+    <button type="button" class="btn-secondary btn-compact pagination-btn pagination-prev" ${productPage <= 1 ? 'disabled' : ''} onclick="productPage--;processProductSnapshot(_lastProductSnapshot);" aria-label="หน้าก่อนหน้า">${adminIcon('chevron', 16)}</button>
+    <span class="pagination-info">หน้า ${productPage}/${totalPages} (${totalCount} รายการ)</span>
+    <button type="button" class="btn-secondary btn-compact pagination-btn" ${productPage >= totalPages ? 'disabled' : ''} onclick="productPage++;processProductSnapshot(_lastProductSnapshot);" aria-label="หน้าถัดไป">${adminIcon('chevron', 16)}</button>
   `;
 }
 
@@ -577,8 +580,8 @@ async function clearAllStockHistory() {
     'ลบ "ประวัติการเพิ่ม/ลด stock" ทุกสินค้า\n\n' +
     '• จำนวน stock จริง → ไม่เปลี่ยน\n' +
     '• adminStock ของแต่ละคน → ไม่เปลี่ยน\n' +
-    '• log ที่เห็นตอนกด 👁️ → จะหายหมด\n\n' +
-    '⚠️ ลบแล้วกู้คืนไม่ได้!',
+    '• log ในหน้าประวัติ stock → จะหายหมด\n\n' +
+    'ลบแล้วกู้คืนไม่ได้',
     'ลบประวัติเพิ่ม/ลด Stock'
   );
   if (!yes) return;
@@ -622,7 +625,7 @@ async function resetAllStockToZero() {
     '• stock ทุกตัว → เป็น 0\n' +
     '• adminStock ทุกคน → ว่างหมด\n' +
     '• ประวัติเพิ่ม/ลด → หายหมด\n\n' +
-    '⚠️ ใช้ตอนเริ่มรอบใหม่เท่านั้น!\nกู้คืนไม่ได้!',
+    'ใช้ตอนเริ่มรอบใหม่เท่านั้น กู้คืนไม่ได้',
     'รีเซ็ต Stock ทั้งหมดเป็น 0'
   );
   if (!yes) return;
@@ -942,7 +945,7 @@ function wipeAdminStockPicker() {
   const rows = adminNames.map(name => `
     <button class="btn-secondary" data-wipe-admin="${escapeHtml(name)}"
       style="width:100%;padding:10px;font-size:13px;text-align:left;margin-bottom:6px;">
-      🧹 ${escapeHtml(name)}
+      ${escapeHtml(name)}
     </button>
   `).join('');
 
@@ -973,7 +976,7 @@ async function wipeAdminStock(adminName) {
     '• adminStock ของคนนี้จะเป็น 0\n' +
     '• stock รวมจะถูกหักตามจำนวน\n' +
     '• ประวัติเพิ่ม/ลดของคนนี้จะถูกลบ\n\n' +
-    '⚠️ แนะนำ: เซฟ snapshot ก่อน',
+    'แนะนำ: เซฟ snapshot ก่อน',
     'ล้าง Stock แอดมิน'
   );
   if (!yes) return;
@@ -1205,7 +1208,7 @@ async function listStockSnapshots() {
 
     overlay.innerHTML = `
       <div class="modal" style="max-width:500px;max-height:80vh;display:flex;flex-direction:column;">
-        <h2>📋 Stock Snapshots</h2>
+        <h2>Stock Snapshots</h2>
         <div style="overflow-y:auto;flex:1;border:1px solid #333;border-radius:8px;">
           ${rows}
         </div>
@@ -1255,7 +1258,7 @@ async function restoreStockSnapshot(snapshotId) {
     'โหลด stock กลับจาก snapshot นี้?\n\n' +
     '• stock + adminStock ทุกสินค้าจะถูกเขียนทับ\n' +
     '• สินค้าใหม่ที่เพิ่มหลังเซฟจะไม่ถูกแตะ\n\n' +
-    '⚠️ แนะนำ: เซฟ snapshot ปัจจุบันก่อนโหลดกลับ',
+    'แนะนำ: เซฟ snapshot ปัจจุบันก่อนโหลดกลับ',
     'โหลด Stock กลับ'
   );
   if (!yes) return;
@@ -1956,13 +1959,13 @@ function renderCategoryList() {
   container.innerHTML = adminCategoriesList.map((cat, i) => `
     <div class="category-list-item" draggable="true" data-cat-index="${i}" data-id="${escapeHtml(cat.id)}">
       <div style="display:flex;align-items:center;gap:8px;overflow:hidden;">
-        <span class="drag-handle" style="cursor:grab;color:#aaa;">☰</span>
+        <span class="drag-handle" style="cursor:grab;color:#8a8aa3;display:inline-flex;" aria-hidden="true">${adminIcon('grip', 16)}</span>
         <span class="category-list-name">${escapeHtml(cat.name)}</span>
       </div>
       <div class="category-list-actions">
-        <button class="btn-icon" data-cat-action="assign" data-cat-index="${i}" title="จัดการสินค้า" style="color:#4fc3f7;font-size:11px;padding:4px 8px;">📦</button>
-        <button class="btn-icon" data-cat-action="rename" data-cat-index="${i}" title="เปลี่ยนชื่อ">✏️</button>
-        <button class="btn-icon btn-icon-danger" data-cat-action="delete" data-cat-index="${i}" title="ลบ">🗑</button>
+        <button class="btn-icon" data-cat-action="assign" data-cat-index="${i}" title="จัดการสินค้าในหมวด" aria-label="จัดการสินค้าในหมวด" style="color:#54e7ff;">${adminIcon('list', 15)}</button>
+        <button class="btn-icon" data-cat-action="rename" data-cat-index="${i}" title="เปลี่ยนชื่อ" aria-label="เปลี่ยนชื่อ">${adminIcon('pencil', 15)}</button>
+        <button class="btn-icon btn-icon-danger" data-cat-action="delete" data-cat-index="${i}" title="ลบ" aria-label="ลบหมวดหมู่">${adminIcon('trash', 15)}</button>
       </div>
     </div>
   `).join('');
@@ -2435,11 +2438,11 @@ function renderPendingActions(docs) {
   }
 
   const typeLabels = {
-    toggle_share: '🔗 แชร์/ยกเลิกแชร์',
-    toggle_active: '👁 เปิด/ปิดสินค้า',
-    promo_change: '💰 เปลี่ยนราคาโปร',
-    price_change: '💲 เปลี่ยนราคา',
-    category_add: '📁 เพิ่มหมวดหมู่'
+    toggle_share: 'แชร์/ยกเลิกแชร์',
+    toggle_active: 'เปิด/ปิดสินค้า',
+    promo_change: 'เปลี่ยนราคาโปร',
+    price_change: 'เปลี่ยนราคา',
+    category_add: 'เพิ่มหมวดหมู่'
   };
 
   container.style.display = 'block';
@@ -2563,6 +2566,7 @@ function renderGameFilterOptions() {
   if (games.length === 0) {
     sel.innerHTML = '<option value="">ไม่มีร้านที่คุณดูแล</option>';
     sel.disabled = true;
+    renderGamePills([]);
     return;
   }
   sel.disabled = false;
@@ -2574,11 +2578,44 @@ function renderGameFilterOptions() {
     switchGameFilter(games[0].id);
   }
   sel.value = currentGameFilter;
+  renderGamePills(games);
+}
+
+// ปุ่มเลือกร้านบน header (แทน dropdown) — สีจุดตาม accent ของแต่ละร้าน
+function renderGamePills(games) {
+  const nav = document.getElementById('gamePills');
+  if (!nav) return;
+  const list = games || getVisibleAdminGames();
+  nav.hidden = list.length <= 1; // ดูแลร้านเดียว ไม่ต้องมีปุ่มสลับ
+  nav.innerHTML = list.map(g => {
+    const accent = (g.theme && /^#[0-9a-f]{6}$/i.test(g.theme['--accent'] || '')) ? g.theme['--accent'] : '#ff5fb7';
+    const state = g.status === 'draft' ? '<span class="game-pill-state">ร่าง</span>'
+      : g.status === 'closed' ? '<span class="game-pill-state">ปิด</span>' : '';
+    const isActive = g.id === currentGameFilter;
+    return `<button type="button" class="game-pill${isActive ? ' active' : ''}" data-game="${escapeHtml(g.id)}" aria-pressed="${isActive}" style="--pill-accent:${accent}"><span class="game-pill-dot" aria-hidden="true"></span>${escapeHtml(g.name)}${state}</button>`;
+  }).join('');
+  updateAdminBrand();
+}
+
+function updateAdminBrand() {
+  const cfg = getGameConfig(currentGameFilter);
+  const mark = document.getElementById('adminBrandMark');
+  const store = document.getElementById('adminBrandStore');
+  if (mark) mark.textContent = (cfg.shortName || cfg.name || '?').slice(0, 5);
+  if (store) store.textContent = cfg.name || currentGameFilter;
+  document.querySelectorAll('#gamePills .game-pill').forEach(btn => {
+    const on = btn.dataset.game === currentGameFilter;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
 }
 
 function switchGameFilter(gameId) {
   currentGameFilter = gameId;
   applyGameTheme(currentGameFilter);
+  updateAdminBrand();
+  const sel = document.getElementById('gameFilter');
+  if (sel && sel.value !== gameId) sel.value = gameId;
   productPage = 1;
   if (_lastProductSnapshot) processProductSnapshot(_lastProductSnapshot);
   // re-render orders ตามเกมที่เลือก
@@ -2598,6 +2635,17 @@ function setupGameFilter() {
   applyGameTheme(currentGameFilter);
   sel.addEventListener('change', () => switchGameFilter(sel.value));
   document.addEventListener('gameregistry:updated', renderGameFilterOptions);
+  const pills = document.getElementById('gamePills');
+  if (pills) pills.addEventListener('click', (e) => {
+    const btn = e.target.closest('.game-pill');
+    if (btn && btn.dataset.game && btn.dataset.game !== currentGameFilter) switchGameFilter(btn.dataset.game);
+  });
+  const search = document.getElementById('productSearch');
+  if (search) search.addEventListener('input', () => {
+    productSearchQuery = search.value;
+    productPage = 1;
+    if (_lastProductSnapshot) processProductSnapshot(_lastProductSnapshot);
+  });
 }
 
 function setupNtePaste() {
@@ -2646,7 +2694,7 @@ function renderNteImagePreviews() {
   container.innerHTML = nteImages.map((img, i) =>
     `<div style="position:relative;display:inline-block;">
       <img src="${img}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,0.2);">
-      <button type="button" data-nte-remove="${i}" style="position:absolute;top:-4px;right:-4px;background:#ff4444;color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:12px;cursor:pointer;">✕</button>
+      <button type="button" data-nte-remove="${i}" style="position:absolute;top:-4px;right:-4px;background:#ff4444;color:#fff;border:none;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;padding:0;cursor:pointer;" aria-label="เอารูปนี้ออก">${adminIcon('x', 13)}</button>
     </div>`
   ).join('');
   if (text) text.style.display = nteImages.length > 0 ? 'none' : '';

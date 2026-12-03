@@ -75,7 +75,7 @@ function renderAdminReservations() {
   container.style.display = 'block';
   container.innerHTML = `
     <div class="admin-reserve-panel">
-      <div class="reserve-header">🛒 ลูกค้ากำลังสนใจ (${active.length} คน)</div>
+      <div class="reserve-header">${adminIcon('cart', 15)} ลูกค้ากำลังสนใจ (${active.length} คน)</div>
       ${rows}
     </div>
   `;
@@ -163,7 +163,7 @@ async function openDeliverModal(orderId) {
       });
       const detailParts = Object.entries(byAdmin).map(([name, qty]) => `${escapeHtml(name)}: ${qty}`).join(', ');
       const uid = `delivDetail_${i}`;
-      deliveryDetail = `<button onclick="document.getElementById('${uid}').style.display=document.getElementById('${uid}').style.display==='none'?'block':'none'" style="background:none;border:none;color:#4fc3f7;cursor:pointer;font-size:11px;padding:0;">&#128065; ใครส่ง?</button><div id="${uid}" style="display:none;font-size:11px;color:#ff9800;margin-top:2px;">${detailParts}</div>`;
+      deliveryDetail = `<button onclick="document.getElementById('${uid}').style.display=document.getElementById('${uid}').style.display==='none'?'block':'none'" style="background:none;border:none;color:#54e7ff;cursor:pointer;font-size:12px;padding:0;font-family:inherit;">ใครส่ง?</button><div id="${uid}" style="display:none;font-size:11px;color:#ff9800;margin-top:2px;">${detailParts}</div>`;
     }
 
     return `
@@ -733,7 +733,7 @@ async function recalculateRevenue() {
 
     overlay.innerHTML = `
       <div class="modal" style="max-width:600px;max-height:80vh;display:flex;flex-direction:column;">
-        <h2>🔄 คำนวณยอดใหม่</h2>
+        <h2>คำนวณยอดใหม่</h2>
         <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:8px;flex-wrap:wrap;">
           <label style="font-size:13px;cursor:pointer;">
             <input type="checkbox" id="recalcSelectAll" checked> เลือกทั้งหมด (${completedOrders.length})
@@ -823,7 +823,7 @@ async function recalculateRevenue() {
         overlay.remove();
         showAlert(
           `คำนวณใหม่เสร็จ!\n\nเลือก: ${selected.length} / ${completedOrders.length} orders\nยอดรวม: ${totalRevenue.toLocaleString()} บาท`,
-          '✅ คำนวณยอดใหม่'
+          'คำนวณยอดใหม่แล้ว'
         );
         if (typeof loadOrders === 'function') loadOrders();
       } catch (e) {
@@ -980,62 +980,68 @@ function updateRevenueSummary(orderDocs) {
   const totalCom = Object.values(adminComAmount).reduce((s, v) => s + v, 0);
 
   container.style.display = 'block';
+  const loadingNote = document.getElementById('revenueLoading');
+  if (loadingNote) loadingNote.hidden = true;
 
   if (isOwner) {
     // Owner: เห็นยอดรวมทั้งหมด + ทุก admin (หลังหัก com)
+    const rows = sorted.map(([name, netRev], i) => {
+      const grossRev = adminRevenue[name] || 0;
+      const com = adminComAmount[name] || 0;
+      const pct = totalRevenue > 0 ? Math.round((grossRev / totalRevenue) * 100) : 0;
+      const comText = com > 0 ? `<span class="rev-row-com">หัก com ${formatPrice(Math.round(com))} ฿</span>` : '';
+      return `
+        <li class="rev-row">
+          <span class="rev-row-rank${i < 3 ? ' top' : ''}">${i + 1}</span>
+          <div class="rev-row-info">
+            <div class="rev-row-name">${escapeHtml(name)}</div>
+            <div class="rev-row-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+            <div class="rev-row-stats">${adminItemCount[name] || 0} ชิ้น · ${adminOrderCount[name] || 0} ออเดอร์ · ${pct}% ของยอดรวม</div>
+          </div>
+          <div class="rev-row-amount">
+            <strong>${formatPrice(Math.round(netRev))} ฿</strong>
+            ${comText}
+            <button type="button" class="rev-row-reset" data-reset-admin="${escapeHtml(name)}">รีเซ็ต</button>
+          </div>
+        </li>`;
+    }).join('');
+
     container.innerHTML = `
-      <div class="revenue-summary">
-        <div class="revenue-header">
-          <span>สรุปยอดขายแอดมิน</span>
-          <span class="revenue-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span class="revenue-total">${formatPrice(totalRevenue)} บาท</span>
-            <button class="btn-secondary" style="padding:4px 10px;font-size:11px;width:auto;" onclick="recalculateRevenue()">🔄 คำนวณใหม่</button>
-            <button class="btn-secondary" style="padding:4px 10px;font-size:11px;width:auto;color:#ff9800;border-color:#ff9800;" onclick="resetRevenueSummary()">รีเซ็ต</button>
-            <button class="btn-secondary" style="padding:4px 10px;font-size:11px;width:auto;color:#4fc3f7;border-color:#4fc3f7;" onclick="repairStats()">🔧 ซ่อมยอดรวม</button>
-          </span>
+      <div class="revenue-dash">
+        <div class="rev-stats">
+          <div class="rev-stat rev-stat-main"><span>ยอดขายรวม</span><strong>${formatPrice(totalRevenue)} ฿</strong></div>
+          <div class="rev-stat"><span>ออเดอร์ที่เสร็จ</span><strong>${completedCount}</strong></div>
+          <div class="rev-stat"><span>แอดมินที่มียอด</span><strong>${sorted.length}</strong></div>
+          <div class="rev-stat"><span>รายได้ค่า com</span><strong>${formatPrice(Math.round(totalCom))} ฿</strong></div>
         </div>
-        ${totalCom > 0 ? `<div style="text-align:right;font-size:12px;color:#4CAF50;margin:-4px 0 8px;">รายได้ค่า com 5%: +${formatPrice(Math.round(totalCom))} ฿</div>` : ''}
-        ${sorted.length > 0 ? `<div class="revenue-cards">
-          ${sorted.map(([name, netRev], i) => {
-            const grossRev = adminRevenue[name] || 0;
-            const com = adminComAmount[name] || 0;
-            const pct = totalRevenue > 0 ? Math.round((grossRev / totalRevenue) * 100) : 0;
-            const rank = i + 1;
-            const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
-            const comText = com > 0 ? `<span style="color:#ff9800;font-size:11px;"> (-${formatPrice(Math.round(com))} com)</span>` : '';
-            return `
-              <div class="revenue-card-v2">
-                <div class="rev-card-rank">${medal || '#' + rank}</div>
-                <div class="rev-card-info">
-                  <div class="rev-card-name">${escapeHtml(name)}</div>
-                  <div class="rev-card-bar-wrap">
-                    <div class="rev-card-bar" style="width:${pct}%"></div>
-                  </div>
-                  <div class="rev-card-stats">${adminItemCount[name] || 0} ชิ้น · ${adminOrderCount[name] || 0} orders · ${pct}%</div>
-                </div>
-                <div class="rev-card-amount">
-                  ${formatPrice(Math.round(netRev))} ฿${comText}
-                  <button onclick="resetAdminRevenue('${escapeHtml(name)}')" style="display:block;margin-top:4px;background:none;border:1px solid #ff9800;color:#ff9800;border-radius:4px;font-size:10px;padding:2px 6px;cursor:pointer;font-family:inherit;">รีเซ็ต</button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>` : '<p style="text-align:center;color:#aaa;margin:8px 0 0;">ยังไม่มียอดขาย</p>'}
+        <div class="rev-panel">
+          <h3>ยอดแยกตามแอดมิน <small>หลังหักค่า com</small></h3>
+          ${sorted.length > 0 ? `<ol class="rev-rows">${rows}</ol>` : '<p class="admin-empty">ยังไม่มียอดขาย</p>'}
+        </div>
+        <div class="rev-actions">
+          <button type="button" class="btn-secondary btn-compact" onclick="recalculateRevenue()">${adminIcon('refresh', 15)} คำนวณใหม่</button>
+          <button type="button" class="btn-secondary btn-compact" onclick="repairStats()">${adminIcon('wrench', 15)} ซ่อมยอดรวม</button>
+          <button type="button" class="btn-secondary btn-compact btn-warn" onclick="resetRevenueSummary()">รีเซ็ตยอดทั้งหมด</button>
+        </div>
       </div>
     `;
+    // ชื่อแอดมินส่งผ่าน data attribute (ไม่ฝังใน onclick เพื่อกัน injection)
+    container.querySelectorAll('[data-reset-admin]').forEach(btn => {
+      btn.addEventListener('click', () => resetAdminRevenue(btn.dataset.resetAdmin));
+    });
   } else {
     // Admin ทั่วไป: เห็นแค่ยอดตัวเอง (หลังหัก com แบบเงียบ)
     const myNet = adminRevenueNet[currentAdminName] || 0;
     const myItems = adminItemCount[currentAdminName] || 0;
     const myOrders = adminOrderCount[currentAdminName] || 0;
-    const myGross = adminRevenue[currentAdminName] || 0;
-    const myPct = totalRevenue > 0 ? Math.round((myGross / totalRevenue) * 100) : 0;
 
     container.innerHTML = `
-      <div class="revenue-summary revenue-my">
-        <div class="revenue-my-label">ยอดขายของฉัน</div>
-        <div class="revenue-my-amount">${formatPrice(Math.round(myNet))} ฿</div>
-        <div class="revenue-my-stats">${myItems} ชิ้น · ${myOrders} orders</div>
+      <div class="revenue-dash">
+        <div class="rev-stats">
+          <div class="rev-stat rev-stat-main"><span>ยอดขายของฉัน</span><strong>${formatPrice(Math.round(myNet))} ฿</strong></div>
+          <div class="rev-stat"><span>ชิ้นที่ส่ง</span><strong>${myItems}</strong></div>
+          <div class="rev-stat"><span>ออเดอร์</span><strong>${myOrders}</strong></div>
+        </div>
       </div>
     `;
   }

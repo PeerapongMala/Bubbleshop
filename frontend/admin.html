@@ -6,12 +6,13 @@
     <title>BubbleShop - Admin</title>
     <link rel="icon" type="image/png" href="pic/jin-arc-trace.png" />
     <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/admin.css" />
   </head>
   <body>
     <!-- LOGIN MODAL -->
     <div class="modal-overlay active password-modal" id="passwordModal">
       <div class="modal">
-        <h2>เข้าสู่ระบบแอดมิน</h2>
+        <div class="login-brand"><span class="admin-brand-mark" aria-hidden="true">B</span><div><h2>เข้าสู่ระบบแอดมิน</h2><p>BubbleShop</p></div></div>
         <div class="form-group">
           <label for="loginEmail">Email</label>
           <input
@@ -31,167 +32,160 @@
           />
         </div>
         <button class="btn-primary" id="passwordSubmit">เข้าสู่ระบบ</button>
-        <button class="btn-secondary" id="registerSubmit" style="margin-top:8px;width:100%;">สมัครใหม่ (ขอเข้าระบบ)</button>
-<p
-          id="passwordError"
-          style="
-            color: #ff4444;
-            text-align: center;
-            margin-top: 10px;
-            display: none;
-          "
-        ></p>
+        <button class="btn-secondary login-register" id="registerSubmit">สมัครใหม่ (ขอเข้าระบบ)</button>
+        <p id="passwordError" class="login-error" role="alert" style="display: none;"></p>
       </div>
     </div>
 
-    <!-- ADMIN CONTENT (ซ่อนจนกว่าจะใส่รหัสถูก) -->
+    <!-- ADMIN CONTENT (ซ่อนจนกว่าจะเข้าสู่ระบบ) -->
     <div id="adminContent" style="display: none">
-      <!-- HEADER -->
-      <header class="header">
-        <h1>BubbleShop - ADMIN</h1>
-        <select id="gameFilter" class="game-filter-global">
+      <!-- HEADER: ป้ายร้าน + สถานะ + สลับร้าน -->
+      <header class="admin-header">
+        <div class="admin-header-row">
+          <div class="admin-brand">
+            <span class="admin-brand-mark" id="adminBrandMark" aria-hidden="true">TR</span>
+            <div class="admin-brand-text">
+              <h1>BubbleShop <span>Admin</span></h1>
+              <p id="adminBrandStore">TalesRunner</p>
+            </div>
+          </div>
+          <div class="admin-header-actions">
+            <div class="visitor-badge visitor-badge-admin" id="visitorBadge" title="ผู้เข้าชมหน้าร้าน"><i data-icon="eye" data-size="14"></i> วันนี้ <span id="visitorTodayCount">0</span> · ทั้งหมด <span id="visitorTotalCount">0</span></div>
+            <div class="quota-info quota-ok" id="quotaInfo">
+              <span class="quota-reset-label">ระบบ</span>
+              <span class="quota-reset-time" id="quotaResetCountdown">ปกติ</span>
+            </div>
+            <button type="button" class="btn-shop-toggle closed" id="shopToggleBtn">กำลังโหลด...</button>
+            <button type="button" class="admin-icon-btn" id="logoutBtn" aria-label="ออกจากระบบ" title="ออกจากระบบ"><i data-icon="logout" data-size="18"></i></button>
+          </div>
+        </div>
+        <nav class="game-pills" id="gamePills" aria-label="เลือกร้านที่จะจัดการ"></nav>
+        <!-- ตัวเลือกเดิม เก็บไว้เป็นแหล่งค่าให้ JS (ซ่อนจากผู้ใช้ ใช้ปุ่มร้านด้านบนแทน) -->
+        <select id="gameFilter" class="game-filter-global" hidden aria-hidden="true" tabindex="-1">
           <option value="talesrunner">TalesRunner</option>
           <option value="nte">NTE</option>
         </select>
-        <div class="visitor-badge visitor-badge-admin" id="visitorBadge">👀 วันนี้ <span id="visitorTodayCount">0</span> · ทั้งหมด <span id="visitorTotalCount">0</span></div>
-        <div class="admin-header-actions">
-          <div class="quota-info quota-ok" id="quotaInfo">
-            <span class="quota-reset-label">ระบบ</span>
-            <span class="quota-reset-time" id="quotaResetCountdown">ปกติ</span>
-          </div>
-          <button class="btn-shop-toggle closed" id="shopToggleBtn">กำลังโหลด...</button>
-          <button class="btn-header" id="payModeBtn" style="display:none;">โหลด...</button>
-          <button class="btn-header btn-header-logout" id="logoutBtn">ออกจากระบบ</button>
-        </div>
       </header>
 
       <div class="admin-container">
-        <!-- TABS -->
-        <div class="admin-tabs">
-          <button class="nav-tab active" data-tab="orders">Order Board <span class="order-noti-badge" id="orderNotiBadge" style="display:none;"></span></button>
-          <button class="nav-tab" data-tab="products">จัดการสินค้า</button>
-          <button class="nav-tab" data-tab="settings">ตั้งค่า</button>
-        </div>
+        <!-- TABS (มือถือ = แถบล่าง) -->
+        <nav class="admin-tabs" aria-label="เมนูหลัก">
+          <button type="button" class="nav-tab active" data-tab="orders"><i data-icon="orders" data-size="18"></i><span class="nav-tab-label">ออเดอร์</span><span class="tab-count" id="pendingTabCount" hidden></span><span class="order-noti-badge" id="orderNotiBadge" style="display:none;"></span></button>
+          <button type="button" class="nav-tab" data-tab="products"><i data-icon="tag" data-size="18"></i><span class="nav-tab-label">สินค้า</span></button>
+          <button type="button" class="nav-tab" data-tab="revenue"><i data-icon="chart" data-size="18"></i><span class="nav-tab-label">ยอดขาย</span></button>
+          <button type="button" class="nav-tab" data-tab="settings"><i data-icon="settings" data-size="18"></i><span class="nav-tab-label">ตั้งค่า</span></button>
+        </nav>
 
         <!-- ORDER BOARD -->
-        <div class="admin-section active" id="ordersSection">
-          <h2 style="margin-bottom: 15px">รายการ Order</h2>
-          <div class="order-status-bar" style="display:flex;gap:12px;margin-bottom:15px;">
-            <div class="order-counter pending-counter" id="pendingCounter">รอดำเนินการ: 0</div>
-            <div class="order-counter completed-counter" id="completedCounter">เสร็จแล้ว: 0</div>
-            <div class="order-counter cancelled-counter" id="cancelledCounter">ยกเลิก: 0</div>
+        <section class="admin-section active" id="ordersSection" aria-labelledby="ordersHeading">
+          <div class="section-head">
+            <h2 id="ordersHeading">ออเดอร์</h2>
+          </div>
+          <div class="order-status-bar" role="group" aria-label="กรองออเดอร์ตามสถานะ">
+            <button type="button" class="filter-pill active" data-order-filter="all" aria-pressed="true">ทั้งหมด</button>
+            <button type="button" class="filter-pill order-counter pending-counter" data-order-filter="pending" aria-pressed="false" id="pendingCounter">รอดำเนินการ: 0</button>
+            <button type="button" class="filter-pill order-counter completed-counter" data-order-filter="completed" aria-pressed="false" id="completedCounter">เสร็จแล้ว: 0</button>
+            <button type="button" class="filter-pill order-counter cancelled-counter" data-order-filter="cancelled" aria-pressed="false" id="cancelledCounter">ยกเลิก: 0</button>
           </div>
           <div id="adminReservations" style="display:none;"></div>
-          <div id="adminRevenueSummary" style="display:none;"></div>
           <div id="offlineQueueContainer" style="display:none;"></div>
-          <div class="order-board" id="orderBoard">
-            <p style="color: #aaa">กำลังโหลด...</p>
+          <div class="order-board" id="orderBoard" data-filter="all">
+            <p class="admin-empty">กำลังโหลด...</p>
           </div>
-          <div style="text-align:center; margin-top:15px;">
-            <button class="btn-secondary" id="loadMoreOrdersBtn" style="display:none; width:auto; padding:8px 24px;">แสดงเพิ่มเติม</button>
+          <p class="admin-empty order-filter-empty" id="orderFilterEmpty" hidden>ไม่มีออเดอร์สถานะนี้ในรายการที่โหลดมา</p>
+          <div class="load-more-row">
+            <button type="button" class="btn-secondary btn-compact" id="loadMoreOrdersBtn" style="display:none;">แสดงเพิ่มเติม</button>
           </div>
-        </div>
+        </section>
 
         <!-- PRODUCT MANAGEMENT -->
-        <div class="admin-section" id="productsSection">
-          <div
-            style="
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              margin-bottom: 15px;
-            "
-          >
-            <h2>สินค้าทั้งหมด</h2>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <button class="btn-secondary" id="manageCategoriesBtn" style="width:auto;margin:0;padding:10px 18px;font-size:13px;">หมวดหมู่</button>
-              <button
-                class="btn-primary"
-                id="openAddProductBtn"
-                style="width: auto; margin: 0; padding: 10px 24px"
-              >
-                + เพิ่มสินค้า
-              </button>
+        <section class="admin-section" id="productsSection" aria-labelledby="productsHeading">
+          <div class="section-head">
+            <h2 id="productsHeading">สินค้า</h2>
+            <div class="section-actions">
+              <label class="admin-search">
+                <i data-icon="search" data-size="16"></i>
+                <input type="search" id="productSearch" placeholder="ค้นหาชื่อสินค้า" aria-label="ค้นหาชื่อสินค้า" autocomplete="off" />
+              </label>
+              <button type="button" class="btn-secondary btn-compact" id="manageCategoriesBtn"><i data-icon="folder"></i> หมวดหมู่</button>
+              <button type="button" class="btn-primary btn-compact" id="openAddProductBtn"><i data-icon="plus"></i> เพิ่มสินค้า</button>
             </div>
           </div>
           <div id="pendingItemsPanel" style="display:none;"></div>
           <div id="pendingDeletesPanel" style="display:none;"></div>
           <div id="pendingActionsPanel" style="display:none;"></div>
           <div id="adminStockToggles" class="admin-stock-toggles" style="display:none;"></div>
-          <div id="ownerStockBackup" style="display:none;flex-direction:column;gap:10px;margin-bottom:10px;background:rgba(30,30,50,0.6);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:14px;">
-            <div style="font-size:13px;font-weight:600;color:#e0e0e0;">จัดการ Stock (Owner)</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <div>
-                <button class="btn-secondary" style="width:100%;padding:8px 12px;font-size:12px;color:#4CAF50;border-color:#4CAF50;" onclick="saveStockSnapshot()">💾 บันทึก Stock</button>
-                <div style="font-size:10px;color:#888;margin-top:3px;">เซฟ stock ทุกสินค้าไว้</div>
-              </div>
-              <div>
-                <button class="btn-secondary" style="width:100%;padding:8px 12px;font-size:12px;color:#4fc3f7;border-color:#4fc3f7;" onclick="listStockSnapshots()">📋 โหลด Stock กลับ</button>
-                <div style="font-size:10px;color:#888;margin-top:3px;">เลือก snapshot แล้วโหลดกลับ</div>
-              </div>
-              <div>
-                <button class="btn-secondary" style="width:100%;padding:8px 12px;font-size:12px;color:#e040fb;border-color:#e040fb;" onclick="wipeAdminStockPicker()">🧹 ล้าง stock แอดมิน</button>
-                <div style="font-size:10px;color:#888;margin-top:3px;">เลือกคน → หัก stock + ลบประวัติ</div>
-              </div>
-              <div>
-                <button class="btn-secondary" id="clearStockHistoryBtn" style="width:100%;padding:8px 12px;font-size:12px;color:#ff9800;border-color:#ff9800;" onclick="clearAllStockHistory()">🗑 ลบประวัติเพิ่ม/ลด</button>
-                <div style="font-size:10px;color:#888;margin-top:3px;">ลบ log ประวัติ — stock จริงไม่เปลี่ยน</div>
-              </div>
-              <div>
-                <button class="btn-secondary" style="width:100%;padding:8px 12px;font-size:12px;color:#ff4444;border-color:#ff4444;" onclick="resetAllStockToZero()">⚠️ รีเซ็ต Stock เป็น 0</button>
-                <div style="font-size:10px;color:#888;margin-top:3px;">stock = 0 ทุกตัว, ประวัติหาย</div>
-              </div>
+          <details id="ownerStockBackup" class="owner-tools" style="display:none;">
+            <summary><i data-icon="wrench"></i> เครื่องมือ Stock ของเจ้าของร้าน <i data-icon="chevron" data-size="14"></i></summary>
+            <div class="owner-tools-grid">
+              <button type="button" class="owner-tool" onclick="saveStockSnapshot()"><i data-icon="save" data-size="18"></i><span><strong>บันทึก Stock</strong><small>เซฟ stock ทุกสินค้าไว้</small></span></button>
+              <button type="button" class="owner-tool" onclick="listStockSnapshots()"><i data-icon="upload" data-size="18"></i><span><strong>โหลด Stock กลับ</strong><small>เลือก snapshot แล้วโหลดกลับ</small></span></button>
+              <button type="button" class="owner-tool" onclick="wipeAdminStockPicker()"><i data-icon="eraser" data-size="18"></i><span><strong>ล้าง stock แอดมิน</strong><small>เลือกคน แล้วหัก stock และลบประวัติ</small></span></button>
+              <button type="button" class="owner-tool" id="clearStockHistoryBtn" onclick="clearAllStockHistory()"><i data-icon="history" data-size="18"></i><span><strong>ลบประวัติเพิ่ม/ลด</strong><small>ลบ log เท่านั้น stock จริงไม่เปลี่ยน</small></span></button>
+              <button type="button" class="owner-tool owner-tool-danger" onclick="resetAllStockToZero()"><i data-icon="alert" data-size="18"></i><span><strong>รีเซ็ต Stock เป็น 0</strong><small>stock = 0 ทุกตัว และประวัติหาย</small></span></button>
             </div>
-            <div id="snapshotInfo" style="font-size:11px;color:#aaa;"></div>
-          </div>
+            <div id="snapshotInfo" class="owner-tools-info"></div>
+          </details>
           <div id="ownerStockActions" style="display:none;"></div>
-          <div style="overflow-x:auto;">
+          <div class="table-scroll">
           <table class="product-table">
             <thead>
               <tr>
-                <th style="width:40px;text-align:center">#</th>
-                <th style="width:60px;text-align:center">รูป</th>
-                <th style="min-width:160px;cursor:pointer;user-select:none;" onclick="sortProducts('name')">ชื่อ <span id="sortIcon_name"></span></th>
-                <th style="width:80px;text-align:center;cursor:pointer;user-select:none;" onclick="sortProducts('price')">ราคา <span id="sortIcon_price"></span></th>
-                <th style="width:100px;text-align:center">โปรโมชั่น</th>
-                <th style="width:60px;text-align:center;cursor:pointer;user-select:none;" onclick="sortProducts('stock')">Stock <span id="sortIcon_stock"></span></th>
-                <th style="width:60px;text-align:center;cursor:pointer;user-select:none;" onclick="sortProducts('soldCount')">ขายได้ <span id="sortIcon_soldCount"></span></th>
-                <th style="width:80px;text-align:center">เพิ่ม/ลด</th>
-                <th style="width:50px;text-align:center">ประวัติ</th>
-                <th style="width:70px;text-align:center">จัดการ</th>
+                <th class="col-num">#</th>
+                <th class="col-img">รูป</th>
+                <th class="col-name sortable" onclick="sortProducts('name')">ชื่อ <span id="sortIcon_name"></span></th>
+                <th class="col-mid sortable" onclick="sortProducts('price')">ราคา <span id="sortIcon_price"></span></th>
+                <th class="col-promo">โปรโมชั่น</th>
+                <th class="col-sm sortable" onclick="sortProducts('stock')">Stock <span id="sortIcon_stock"></span></th>
+                <th class="col-sm sortable" onclick="sortProducts('soldCount')">ขายได้ <span id="sortIcon_soldCount"></span></th>
+                <th class="col-mid">เพิ่ม/ลด</th>
+                <th class="col-sm">ประวัติ</th>
+                <th class="col-mid">จัดการ</th>
               </tr>
             </thead>
             <tbody id="productTableBody">
               <tr>
-                <td colspan="10" style="text-align: center; color: #aaa">
-                  กำลังโหลด...
-                </td>
+                <td colspan="10" class="admin-empty">กำลังโหลด...</td>
               </tr>
             </tbody>
           </table>
           </div>
-          <div id="productPagination" style="display:flex;justify-content:center;align-items:center;gap:12px;margin-top:12px;"></div>
-        </div>
+          <div id="productPagination" class="product-pagination"></div>
+        </section>
 
-        <!-- SETTINGS (รวม BAN + ส่วนลด + แอดมิน) -->
-        <div class="admin-section" id="settingsSection">
+        <!-- REVENUE -->
+        <section class="admin-section" id="revenueSection" aria-labelledby="revenueHeading">
+          <div class="section-head">
+            <h2 id="revenueHeading">ยอดขาย</h2>
+          </div>
+          <div id="adminRevenueSummary" style="display:none;"></div>
+          <p class="admin-empty" id="revenueLoading">ยอดขายจะแสดงเมื่อโหลดออเดอร์เสร็จ</p>
+        </section>
 
-          <!-- Sub-tabs -->
-          <div class="sub-tabs" id="settingsSubTabs">
-            <button class="sub-tab active" data-settab="bans">BAN List</button>
-            <button class="sub-tab owner-only" data-settab="coupons">คูปอง</button>
-            <button class="sub-tab owner-only" data-settab="promptpay">พร้อมเพย์</button>
-            <button class="sub-tab owner-only" data-settab="admins">แอดมิน</button>
-            <button class="sub-tab owner-only" data-settab="commission">ค่า Com</button>
-            <button class="sub-tab owner-only" data-settab="discord">Discord</button>
-            <button class="sub-tab owner-only" data-settab="stores">ร้านค้า</button>
+        <!-- SETTINGS -->
+        <section class="admin-section" id="settingsSection" aria-labelledby="settingsHeading">
+          <div class="section-head">
+            <h2 id="settingsHeading">ตั้งค่า</h2>
+          </div>
+          <div class="settings-layout">
+
+          <!-- Sub-tabs (จอกว้าง = เมนูข้าง) -->
+          <div class="sub-tabs" id="settingsSubTabs" role="tablist" aria-label="หมวดการตั้งค่า">
+            <button type="button" class="sub-tab active" data-settab="bans">รายชื่อ BAN</button>
+            <button type="button" class="sub-tab owner-only" data-settab="stores">ร้านค้า</button>
+            <button type="button" class="sub-tab owner-only" data-settab="promptpay">การรับเงิน</button>
+            <button type="button" class="sub-tab owner-only" data-settab="coupons">คูปอง</button>
+            <button type="button" class="sub-tab owner-only" data-settab="admins">แอดมิน</button>
+            <button type="button" class="sub-tab owner-only" data-settab="commission">ค่า Com</button>
+            <button type="button" class="sub-tab owner-only" data-settab="discord">Discord</button>
           </div>
 
+          <div class="settings-panels">
           <!-- BAN LIST -->
           <div class="settings-card settings-sub active" id="bansCard">
-            <h2 style="margin-bottom: 15px">รายชื่อที่ถูก BAN</h2>
+            <h3 class="settings-title">รายชื่อที่ถูก BAN</h3>
             <div id="banList">
-              <p style="color: #aaa">กำลังโหลด...</p>
+              <p class="admin-empty">กำลังโหลด...</p>
             </div>
           </div>
 
@@ -199,68 +193,78 @@
           <div class="settings-card settings-sub" id="couponsCard">
             <div class="coupon-section-header">
               <div>
-                <h2 class="coupon-section-title">คูปองส่วนลด</h2>
+                <h3 class="coupon-section-title">คูปองส่วนลด</h3>
                 <p class="coupon-section-desc">จัดการโค้ดส่วนลดสำหรับลูกค้า</p>
               </div>
-              <button class="btn-primary" id="openAddCouponBtn" style="width:auto; padding:10px 20px; white-space:nowrap;">+ สร้างคูปอง</button>
+              <button type="button" class="btn-primary btn-compact" id="openAddCouponBtn"><i data-icon="plus"></i> สร้างคูปอง</button>
             </div>
             <div id="couponListContainer">
-              <p style="text-align:center;color:#aaa;padding:20px;">กำลังโหลด...</p>
+              <p class="admin-empty">กำลังโหลด...</p>
             </div>
           </div>
 
-          <!-- พร้อมเพย์ (owner only) -->
+          <!-- การรับเงิน: พร้อมเพย์ + โหมดชำระเงิน (owner only) -->
           <div class="settings-card settings-sub" id="promptpayCard">
             <div class="coupon-section-header">
               <div>
-                <h2 class="coupon-section-title">บัญชีรับเงิน (PromptPay)</h2>
+                <h3 class="coupon-section-title">บัญชีรับเงิน (PromptPay)</h3>
                 <p class="coupon-section-desc">เบอร์พร้อมเพย์จะถูกสร้างเป็น QR Code ให้ลูกค้าสแกนจ่ายเงินอัตโนมัติ</p>
               </div>
             </div>
             <div class="pp-current-box" id="ppCurrentDisplay"></div>
             <div class="pp-input-row">
-              <input type="text" id="ppInputSetting" placeholder="เช่น 0834405857" inputmode="numeric" maxlength="13" class="pp-input" />
-              <button class="btn-primary pp-save-btn" id="savePPBtn">บันทึก</button>
+              <input type="text" id="ppInputSetting" placeholder="เช่น 0834405857" inputmode="numeric" maxlength="13" class="pp-input" aria-label="เบอร์พร้อมเพย์" />
+              <button type="button" class="btn-primary pp-save-btn" id="savePPBtn">บันทึก</button>
             </div>
             <p class="field-error" id="ppSettingError"></p>
+            <div class="settings-row">
+              <div>
+                <h3 class="coupon-section-title">โหมดชำระเงิน</h3>
+                <p class="coupon-section-desc">ลูกค้าโอนทันที สั่งก่อนจ่ายทีหลัง หรือเลือกเองได้</p>
+              </div>
+              <button type="button" class="btn-header" id="payModeBtn" style="display:none;">โหลด...</button>
+            </div>
           </div>
 
           <!-- แอดมิน (owner only) -->
           <div class="settings-card settings-sub" id="adminsCard">
-            <h2 style="margin-bottom: 15px">ผู้ดูแลระบบ (Admin Roles)</h2>
-
-            <div style="background: rgba(0,0,0,0.2); padding: 20px; border-radius: 8px; margin-bottom: 25px;">
-              <h3 style="color:#4CAF50; margin-top:0;">แอดมินปัจจุบันในระบบ</h3>
-              <table class="admin-table" style="table-layout: fixed;">
+            <h3 class="settings-title">ผู้ดูแลระบบ</h3>
+            <div class="settings-block">
+              <h4>แอดมินปัจจุบัน</h4>
+              <div class="table-scroll">
+              <table class="admin-table admin-users-table">
                 <thead>
                   <tr>
-                    <th style="width: 30%;">อีเมล</th>
-                    <th style="width: 20%;">ชื่อ (ระบบ)</th>
-                    <th style="width: 25%;">ชื่อแสดงผล</th>
-                    <th style="width: 25%; text-align: center;">จัดการ</th>
+                    <th>อีเมล</th>
+                    <th>ชื่อ (ระบบ)</th>
+                    <th>ชื่อแสดงผล</th>
+                    <th class="col-actions">จัดการ</th>
                   </tr>
                 </thead>
                 <tbody id="currentAdminsList">
-                  <tr><td colspan="4" style="text-align:center;color:#aaa;">กำลังโหลด...</td></tr>
+                  <tr><td colspan="4" class="admin-empty">กำลังโหลด...</td></tr>
                 </tbody>
               </table>
+              </div>
             </div>
 
-            <div style="background: rgba(0,0,0,0.2); border: 1px solid #555; padding: 20px; border-radius: 8px;">
-              <h3 style="color:#e0b0ff; margin-top:0;">คำขอเข้าระบบ</h3>
-              <p style="color:#aaa; font-size:13px; margin-bottom:15px;">เมื่อคุณเอาอีเมลไปสมัครสมาชิกหรือพยายามเข้าสู่ระบบหน้านี้ ชื่อจะมาโผล่ที่นี่ (รอการอนุมัติสิทธิ์แอดมินจากเจ้าของร้าน)</p>
-              <table class="admin-table" style="table-layout: fixed;">
+            <div class="settings-block">
+              <h4>คำขอเข้าระบบ</h4>
+              <p class="settings-hint">คนที่สมัครหรือพยายามเข้าสู่ระบบหน้านี้จะมาอยู่ที่นี่ รอเจ้าของร้านให้สิทธิ์</p>
+              <div class="table-scroll">
+              <table class="admin-table admin-users-table">
                 <thead>
                   <tr>
-                    <th style="width: 40%;">อีเมล / ชื่อ</th>
-                    <th style="width: 30%;">เวลาที่พยายามเข้า</th>
-                    <th style="width: 30%; text-align: center;">ให้สิทธิ์แอดมิน</th>
+                    <th>อีเมล / ชื่อ</th>
+                    <th>เวลาที่พยายามเข้า</th>
+                    <th class="col-actions">ให้สิทธิ์แอดมิน</th>
                   </tr>
                 </thead>
                 <tbody id="pendingAdminsList">
-                  <tr><td colspan="3" style="text-align:center;color:#aaa;">กำลังโหลด...</td></tr>
+                  <tr><td colspan="3" class="admin-empty">กำลังโหลด...</td></tr>
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
 
@@ -268,16 +272,16 @@
           <div class="settings-card settings-sub" id="commissionCard">
             <div class="coupon-section-header">
               <div>
-                <h2 class="coupon-section-title">ค่า Com แอดมินภายนอก</h2>
+                <h3 class="coupon-section-title">ค่า Com แอดมินภายนอก</h3>
                 <p class="coupon-section-desc">ตั้งอัตราค่า com ขั้นบันไดตามช่วงราคาสินค้า (Owner ได้กี่ %)</p>
               </div>
             </div>
             <div id="commissionTiersContainer">
-              <p style="text-align:center;color:#aaa;padding:20px;">กำลังโหลด...</p>
+              <p class="admin-empty">กำลังโหลด...</p>
             </div>
-            <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">
-              <button class="btn-secondary" id="addTierBtn" style="width:auto;padding:8px 16px;">+ เพิ่มขั้น</button>
-              <button class="btn-primary" id="saveTiersBtn" style="width:auto;padding:8px 24px;">บันทึก</button>
+            <div class="settings-actions">
+              <button type="button" class="btn-secondary btn-compact" id="addTierBtn"><i data-icon="plus"></i> เพิ่มขั้น</button>
+              <button type="button" class="btn-primary btn-compact" id="saveTiersBtn">บันทึก</button>
             </div>
           </div>
 
@@ -285,10 +289,10 @@
           <div class="settings-card settings-sub" id="storesCard">
             <div class="coupon-section-header">
               <div>
-                <h2 class="coupon-section-title">ร้านค้า</h2>
+                <h3 class="coupon-section-title">ร้านค้า</h3>
                 <p class="coupon-section-desc">เปิดร้านสำหรับเกมใหม่ได้เอง ร้านใหม่เริ่มเป็นร่าง ดูตัวอย่างได้ก่อนเปิดให้ลูกค้าเห็น</p>
               </div>
-              <button class="btn-primary" id="openStoreFormBtn" style="width:auto; padding:10px 20px; white-space:nowrap;">+ เปิดร้านใหม่</button>
+              <button type="button" class="btn-primary btn-compact" id="openStoreFormBtn"><i data-icon="plus"></i> เปิดร้านใหม่</button>
             </div>
 
             <form class="store-form" id="storeForm" hidden onsubmit="return false;">
@@ -356,28 +360,29 @@
           <div class="settings-card settings-sub" id="discordCard">
             <div class="coupon-section-header">
               <div>
-                <h2 class="coupon-section-title">Discord Webhook</h2>
+                <h3 class="coupon-section-title">Discord Webhook</h3>
                 <p class="coupon-section-desc">แจ้งเตือน order ใหม่เข้า Discord อัตโนมัติ</p>
               </div>
             </div>
-            <div style="display:flex;flex-direction:column;gap:12px;margin-top:10px;">
-              <div>
-                <label style="font-size:13px;color:#ccc;margin-bottom:4px;display:block;">Webhook Owner (แจ้งทันที)</label>
-                <input type="text" id="discordOwnerInput" placeholder="https://discord.com/api/webhooks/..." class="pp-input" style="width:100%;" />
+            <div class="settings-stack">
+              <div class="form-group">
+                <label for="discordOwnerInput">Webhook Owner (แจ้งทันที)</label>
+                <input type="text" id="discordOwnerInput" placeholder="https://discord.com/api/webhooks/..." class="pp-input" />
               </div>
-              <div>
-                <label style="font-size:13px;color:#ccc;margin-bottom:4px;display:block;">Webhook Public (แจ้งหลัง 2 นาที)</label>
-                <input type="text" id="discordPublicInput" placeholder="https://discord.com/api/webhooks/..." class="pp-input" style="width:100%;" />
+              <div class="form-group">
+                <label for="discordPublicInput">Webhook Public (แจ้งหลัง 2 นาที)</label>
+                <input type="text" id="discordPublicInput" placeholder="https://discord.com/api/webhooks/..." class="pp-input" />
               </div>
-              <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
-                <button class="btn-secondary" id="testDiscordBtn" style="width:auto;padding:8px 16px;">🔔 ทดสอบ</button>
-                <button class="btn-primary" id="saveDiscordBtn" style="width:auto;padding:8px 24px;">บันทึก</button>
+              <div class="settings-actions">
+                <button type="button" class="btn-secondary btn-compact" id="testDiscordBtn">ทดสอบ</button>
+                <button type="button" class="btn-primary btn-compact" id="saveDiscordBtn">บันทึก</button>
               </div>
               <p class="field-error" id="discordSettingError"></p>
             </div>
           </div>
-
-        </div>
+          </div><!-- /settings-panels -->
+          </div><!-- /settings-layout -->
+        </section>
 
       </div>
     </div>
@@ -703,9 +708,9 @@
         <p style="color: #aaa; font-size: 14px; margin-bottom: 20px;">เลือกวิธีชำระเงินที่ลูกค้าใช้ได้</p>
 
         <div class="shop-state-buttons">
-          <button class="btn-shop-mode auto" id="btnPayModeBoth">🟢 ลูกค้าเลือกเอง<br><span>(เลือกได้ทั้ง "โอนเลย" และ "สั่งก่อน")</span></button>
-          <button class="btn-shop-mode force-open" id="btnPayModePayOnly">💳 โอนเท่านั้น<br><span>(บังคับโอนเงินทันที — ใช้ตอนไม่อยู่ดูแลเพจ)</span></button>
-          <button class="btn-shop-mode force-close" id="btnPayModeOrderOnly">📋 สั่งก่อนเท่านั้น<br><span>(บังคับสั่งก่อนจ่ายทีหลัง)</span></button>
+          <button class="btn-shop-mode auto" id="btnPayModeBoth">ลูกค้าเลือกเอง<br><span>(เลือกได้ทั้ง "โอนเลย" และ "สั่งก่อน")</span></button>
+          <button class="btn-shop-mode force-open" id="btnPayModePayOnly">โอนเท่านั้น<br><span>(บังคับโอนเงินทันที — ใช้ตอนไม่อยู่ดูแลเพจ)</span></button>
+          <button class="btn-shop-mode force-close" id="btnPayModeOrderOnly">สั่งก่อนเท่านั้น<br><span>(บังคับสั่งก่อนจ่ายทีหลัง)</span></button>
         </div>
 
         <button class="btn-secondary" id="payModeCancelBtn" style="width: 100%;">ยกเลิก</button>
@@ -719,9 +724,9 @@
         <p style="color: #aaa; font-size: 14px; margin-bottom: 20px;">เลือกระบบการเปิดปิดร้านที่ต้องการ</p>
 
         <div class="shop-state-buttons">
-          <button class="btn-shop-mode auto" id="btnModeAuto">🕒 โหมด Auto<br><span>(ระบบเปิดปิดตามตารางเวลาอัตโนมัติ)</span></button>
-          <button class="btn-shop-mode force-open" id="btnModeForceOpen">🟢 บังคับเปิดร้าน<br><span>(เปิดรับออเดอร์ตลอด 24 ชม. ไม่ปิด)</span></button>
-          <button class="btn-shop-mode force-close" id="btnModeForceClose">🔴 บังคับปิดร้าน<br><span>(ปิดร้านทันที พร้อมเขียนแจ้งเหตุผลลูกค้า)</span></button>
+          <button class="btn-shop-mode auto" id="btnModeAuto">โหมด Auto<br><span>(ระบบเปิดปิดตามตารางเวลาอัตโนมัติ)</span></button>
+          <button class="btn-shop-mode force-open" id="btnModeForceOpen">บังคับเปิดร้าน<br><span>(เปิดรับออเดอร์ตลอด 24 ชม. ไม่ปิด)</span></button>
+          <button class="btn-shop-mode force-close" id="btnModeForceClose">บังคับปิดร้าน<br><span>(ปิดร้านทันที พร้อมเขียนแจ้งเหตุผลลูกค้า)</span></button>
         </div>
 
         <!-- ตั้งเวลาเปิด/ปิดร้าน (Auto mode) -->
@@ -829,14 +834,14 @@
     <div class="modal-overlay" id="slipModal">
       <div class="modal" style="text-align:center;">
         <h2>สลิปโอนเงิน</h2>
-        <img id="slipModalImg" src="" alt="Slip" style="max-width:100%; max-height: 70vh; margin:10px auto; border-radius:8px; display:block;" />
+        <img id="slipModalImg" alt="สลิปโอนเงิน" style="max-width:100%; max-height: 70vh; margin:10px auto; border-radius:8px; display:block;" />
         <div class="modal-buttons" style="justify-content:center; margin-top:20px;">
           <button class="btn-secondary" id="closeSlipModalBtn">ปิดหน้าต่าง</button>
         </div>
       </div>
     </div>
 
-    <div class="toast-container" id="toastContainer" style="position:fixed;top:70px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:flex-end;"></div>
+    <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
 
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -846,6 +851,7 @@
     <script src="js/firebase-config.js"></script>
     <script src="js/game-config.js"></script>
     <script src="js/modal-alert.js"></script>
+    <script src="js/admin-icons.js"></script>
     <script src="js/shop-visitors.js"></script>
     <script src="js/admin-core.js"></script>
     <script src="js/admin-orders.js"></script>

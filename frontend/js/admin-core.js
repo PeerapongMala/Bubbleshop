@@ -174,7 +174,7 @@ function setupLogin() {
           document.querySelectorAll('.owner-only').forEach(el => el.style.display = 'none');
         } else {
           const ownerBackup = document.getElementById('ownerStockBackup');
-          if (ownerBackup) ownerBackup.style.display = 'flex';
+          if (ownerBackup) ownerBackup.style.display = 'block';
           // Owner: quota badge เป็นลิงก์ไป Firebase Console
           const quotaEl = document.getElementById('quotaInfo');
           if (quotaEl) {
@@ -366,6 +366,41 @@ function setupTabs() {
   });
 }
 
+// ============ ORDER STATUS FILTER ============
+// กรองการ์ดออเดอร์ตามสถานะ ฝั่ง client (ไม่ query ใหม่) — ปุ่มตัวนับด้านบนเป็นตัวกรองด้วย
+let currentOrderFilter = 'all';
+
+function applyOrderFilter() {
+  const board = document.getElementById('orderBoard');
+  if (!board) return;
+  board.dataset.filter = currentOrderFilter;
+  let visible = 0;
+  board.querySelectorAll('.admin-order-card').forEach(card => {
+    const show = currentOrderFilter === 'all' || card.dataset.status === currentOrderFilter;
+    card.hidden = !show;
+    if (show) visible++;
+  });
+  const hasCards = !!board.querySelector('.admin-order-card');
+  const empty = document.getElementById('orderFilterEmpty');
+  if (empty) empty.hidden = !(hasCards && visible === 0);
+}
+
+function setupOrderFilter() {
+  const bar = document.querySelector('.order-status-bar');
+  if (!bar) return;
+  bar.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-order-filter]');
+    if (!btn) return;
+    currentOrderFilter = btn.dataset.orderFilter;
+    bar.querySelectorAll('[data-order-filter]').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    applyOrderFilter();
+  });
+}
+
 // ============ FIELD ERROR HELPERS ============
 function showFieldError(id, msg) {
   const el = document.getElementById(id);
@@ -384,7 +419,7 @@ function clearFieldErrors() {
 function setupEscapeKey() {
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    const modals = ['pickRoleModal', 'renameCategoryModal', 'bulkAssignModal', 'categoryModal', 'addProductModal', 'addStockModal', 'stockHistoryModal', 'editProductModal', 'addCouponModal', 'shopStateModal', 'closeReasonModal', 'slipModal', 'editDisplayNameModal', 'cancelReasonModal', 'adminGamesModal', 'alertModal'];
+    const modals = ['pickRoleModal', 'renameCategoryModal', 'bulkAssignModal', 'categoryModal', 'addProductModal', 'addStockModal', 'stockHistoryModal', 'editProductModal', 'addCouponModal', 'shopStateModal', 'closeReasonModal', 'slipModal', 'editDisplayNameModal', 'cancelReasonModal', 'adminGamesModal', 'payModeModal', 'deliverModal', 'alertModal'];
     for (const id of modals) {
       const el = document.getElementById(id);
       if (el && el.classList.contains('active')) {
@@ -407,6 +442,7 @@ function manualRefresh() {
 document.addEventListener('DOMContentLoaded', () => {
   setupLogin();
   setupTabs();
+  setupOrderFilter();
   setupEscapeKey();
 
   // Image upload areas
@@ -531,7 +567,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.textContent = "กำลังบันทึก";
     try {
       await db.collection('settings').doc('shop').set({ promptpay: input }, { merge: true });
-      document.getElementById('ppCurrentDisplay').textContent = '✅ ใช้อยู่: ' + input;
+      document.getElementById('ppCurrentDisplay').textContent = 'ใช้อยู่: ' + input;
       showToast("บันทึกบัญชีรับเงินเรียบร้อย");
     } finally {
        btn.disabled = false;
@@ -775,6 +811,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!btn || btn.style.display === 'none') return;
     document.querySelectorAll('#settingsSubTabs .sub-tab').forEach(t => t.classList.remove('active'));
     btn.classList.add('active');
+    document.querySelectorAll('#settingsSubTabs .sub-tab').forEach(t => t.setAttribute('aria-selected', String(t === btn)));
     const target = btn.dataset.settab;
     document.querySelectorAll('.settings-sub').forEach(el => el.classList.remove('active'));
     const card = document.getElementById(target + 'Card');
