@@ -94,9 +94,14 @@ const currentGame = typeof detectCurrentGame === 'function' ? detectCurrentGame(
 const currentGameConfig = typeof getGameConfig === 'function' ? getGameConfig(currentGame) : null;
 
 // Apply theme on load (จาก cache/ค่าตั้งต้น) แล้วอัปเดตอีกรอบเมื่อโหลดข้อมูลเกมจาก Firestore เสร็จ
-if (typeof applyGameTheme === 'function') applyGameTheme(currentGame);
+function applyShopIdentity() {
+  if (typeof applyGameTheme === 'function') applyGameTheme(currentGame);
+  if (typeof getGameConfig === 'function') document.title = getGameConfig(currentGame).shopTitle;
+  if (typeof enterGameShop === 'function') enterGameShop(currentGame);
+}
+applyShopIdentity();
 if (typeof loadGameRegistry === 'function') {
-  loadGameRegistry().then(() => applyGameTheme(currentGame));
+  loadGameRegistry().then(applyShopIdentity);
 }
 
 // Payment & Coupon State

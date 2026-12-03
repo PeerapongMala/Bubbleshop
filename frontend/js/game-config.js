@@ -56,6 +56,7 @@ const BUILTIN_GAMES = {
     id: 'nte',
     name: 'NTE: Neverness to Everness',
     shortName: 'NTE',
+    subtitle: 'Neverness to Everness Accounts',
     status: 'open',
     order: 1,
     type: 'account',            // ขายไอดีเกม (unique listing)
@@ -233,15 +234,20 @@ function hasGame(gameId) {
 /**
  * ตรวจหาว่าหน้าเว็บนี้เป็นเกมอะไร
  * อ่านจาก: 1) data-game attribute บน <body>
- *           2) ส่วนแรกของ URL path (/nte/, /talesrunner/, /<slug>)
+ *           (1) ส่วนแรกของ URL path (/nte/, /talesrunner/, /<slug>) — มาก่อน
  *           3) default → talesrunner
  */
 function detectCurrentGame() {
-  const bodyGame = document.body.getAttribute('data-game');
-  if (bodyGame && hasGame(bodyGame)) return bodyGame;
+  // ?g=<slug> มาจากหน้ากลาง (shop.html) ที่ส่งต่อมายังแม่แบบ
+  const fromParam = (new URLSearchParams(window.location.search).get('g') || '').toLowerCase();
+  if (GAME_SLUG_PATTERN.test(fromParam) && hasGame(fromParam)) return fromParam;
 
+  // URL มาก่อน: แม่แบบเดียวกันถูกเสิร์ฟให้หลายเกม (/<slug>) ส่วน data-game ในไฟล์คือค่าตั้งต้นของแม่แบบ
   const firstSegment = window.location.pathname.toLowerCase().split('/').filter(Boolean)[0] || '';
   if (hasGame(firstSegment)) return firstSegment;
+
+  const bodyGame = document.body.getAttribute('data-game');
+  if (bodyGame && hasGame(bodyGame)) return bodyGame;
 
   return 'talesrunner';
 }
@@ -269,4 +275,42 @@ function getAllGames(opts = {}) {
   return Object.values(gameRegistry)
     .filter(g => opts.includeHidden || g.status === 'open')
     .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+}
+
+// ============ STOREFRONT ENTRY ============
+
+const PREVIEW_BANNER_ID = 'shopPreviewBanner';
+
+/**
+ * เรียกจากแม่แบบหน้าร้านตอนเริ่ม (และหลังโหลด registry ใหม่)
+ * - มาจาก ?g=<slug> → เปลี่ยน URL กลับเป็น /<slug> (ลูกค้าเห็นลิงก์สวย แชร์ต่อได้)
+ * - ร้านยังไม่เปิด: มี ?preview → แสดงแถบหน้าตัวอย่าง, ไม่มี → ส่งไปหน้าแจ้งของ shop.html
+ */
+function enterGameShop(gameId) {
+  const params = new URLSearchParams(window.location.search);
+  const isPreview = params.has('preview');
+
+  if (params.has('g')) {
+    const keep = isPreview ? '?preview=1' : '';
+    history.replaceState(null, '', '/' + gameId + keep + window.location.hash);
+  }
+
+  const cfg = getGameConfig(gameId);
+  if (cfg.status === 'open') {
+    const banner = document.getElementById(PREVIEW_BANNER_ID);
+    if (banner) banner.remove();
+    return;
+  }
+  if (!isPreview) {
+    window.location.replace('/shop.html?gate=' + encodeURIComponent(gameId));
+    return;
+  }
+  if (document.getElementById(PREVIEW_BANNER_ID)) return;
+  const banner = document.createElement('div');
+  banner.id = PREVIEW_BANNER_ID;
+  banner.setAttribute('role', 'status');
+  banner.style.cssText = 'position:sticky;top:0;z-index:9999;padding:10px 16px;text-align:center;' +
+    'font:700 14px/1.4 system-ui,sans-serif;background:#ffd166;color:#1a1400;';
+  banner.textContent = 'หน้าตัวอย่าง — ร้านนี้ยังไม่เปิด ลูกค้ายังสั่งซื้อไม่ได้';
+  document.body.prepend(banner);
 }

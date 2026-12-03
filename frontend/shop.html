@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BubbleShop</title>
+  <link rel="icon" type="image/png" href="/pic/jin-arc-trace.png" />
+  <link rel="stylesheet" href="/css/style-nte.css" />
+  <style>
+    /* หน้ากลางของร้านที่สร้างจาก admin: อ่าน slug → เปิดแม่แบบตามรูปแบบร้าน */
+    .shop-gate {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .shop-gate-card {
+      width: min(100%, 440px);
+      padding: 32px 28px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .shop-gate-card h1 {
+      margin: 0 0 10px;
+      font-size: 1.375rem;
+      line-height: 1.35;
+    }
+    .shop-gate-card p {
+      margin: 0 0 24px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .shop-gate-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    .shop-gate-btn {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 20px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--panel-soft);
+      color: var(--text);
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .shop-gate-btn.primary {
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--pink), var(--purple));
+    }
+    .shop-gate-btn:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 3px;
+    }
+    .shop-gate-loading {
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="shop-gate" id="shopGate" aria-live="polite">
+    <p class="shop-gate-loading">กำลังเปิดร้าน...</p>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-config.js"></script>
+  <script src="/js/game-config.js"></script>
+  <script>
+    "use strict";
+
+    // แม่แบบตามรูปแบบร้าน
+    const SHOP_TEMPLATES = {
+      item: "/talesrunner/",
+      account: "/nte/"
+    };
+
+    const GATE_COPY = {
+      notfound: {
+        title: () => "ไม่พบร้านนี้",
+        body: "ลิงก์อาจพิมพ์ผิด หรือร้านนี้ไม่มีอยู่แล้ว ลองเลือกเกมจากหน้าแรกดูนะ"
+      },
+      draft: {
+        title: (cfg) => cfg.name + " ยังไม่เปิดขาย",
+        body: "ร้านนี้กำลังเตรียมของอยู่ แวะกลับมาใหม่เร็วๆ นี้นะ"
+      },
+      closed: {
+        title: (cfg) => cfg.name + " ปิดรับออเดอร์ชั่วคราว",
+        body: "ตอนนี้ยังสั่งไม่ได้ ติดตามประกาศเปิดร้านได้ที่เพจ Facebook ของร้าน"
+      },
+      error: {
+        title: () => "เปิดร้านไม่ได้",
+        body: "อินเทอร์เน็ตอาจหลุด หรือระบบมีปัญหาชั่วคราว ลองโหลดหน้านี้ใหม่อีกครั้ง"
+      }
+    };
+
+    function showGate(kind, cfg) {
+      const copy = GATE_COPY[kind];
+      const gate = document.getElementById("shopGate");
+      const card = document.createElement("section");
+      card.className = "shop-gate-card";
+
+      const title = document.createElement("h1");
+      title.textContent = copy.title(cfg || {});
+      const body = document.createElement("p");
+      body.textContent = copy.body;
+
+      const actions = document.createElement("div");
+      actions.className = "shop-gate-actions";
+      if (kind === "error") {
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "shop-gate-btn primary";
+        retry.textContent = "โหลดใหม่";
+        retry.addEventListener("click", () => location.reload());
+        actions.appendChild(retry);
+      }
+      const home = document.createElement("a");
+      home.href = "/";
+      home.className = "shop-gate-btn" + (kind === "error" ? "" : " primary");
+      home.textContent = "กลับไปหน้าเลือกเกม";
+      actions.appendChild(home);
+
+      card.append(title, body, actions);
+      gate.replaceChildren(card);
+      document.title = copy.title(cfg || {}) + " | BubbleShop";
+    }
+
+    async function openShop() {
+      const params = new URLSearchParams(location.search);
+      // /<slug> มาจาก rewrite, /shop.html?gate=<slug> มาจากแม่แบบที่พบว่าร้านยังไม่เปิด
+      const fromPath = (location.pathname.split("/").filter(Boolean)[0] || "").toLowerCase();
+      const gated = params.has("gate");
+      const slug = gated ? (params.get("gate") || "").toLowerCase() : fromPath;
+      if (!GAME_SLUG_PATTERN.test(slug)) return showGate("notfound");
+
+      await loadGameRegistry({ force: true });
+      if (!hasGame(slug)) return showGate("notfound");
+
+      const cfg = getGameConfig(slug);
+      const isPreview = params.has("preview");
+      if (gated || (cfg.status !== "open" && !isPreview)) {
+        if (cfg.status === "open") return location.replace("/" + slug); // เปิดแล้วระหว่างทาง
+        return showGate(cfg.status === "closed" ? "closed" : "draft", cfg);
+      }
+
+      const templateUrl = SHOP_TEMPLATES[cfg.type];
+      if (!templateUrl) return showGate("notfound");
+
+      // ส่งต่อไปแม่แบบ — แม่แบบจะเปลี่ยน URL กลับเป็น /<slug> เอง (enterGameShop ใน game-config.js)
+      const next = new URLSearchParams({ g: slug });
+      if (isPreview) next.set("preview", "1");
+      location.replace(templateUrl + "?" + next.toString() + location.hash);
+    }
+
+    openShop().catch((err) => {
+      console.error("[shop] เปิดร้านไม่ได้:", err);
+      showGate("error");
+    });
+  </script>
+</body>
+</html>

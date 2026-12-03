@@ -19,11 +19,11 @@
 <body data-game="nte">
   <header class="header">
     <div class="brand">
-      <div class="brand-mark">NTE</div>
+      <div class="brand-mark" id="shopBrandMark">NTE</div>
 
       <div>
         <h1>BubbleShop</h1>
-        <span>Neverness to Everness Accounts</span>
+        <span id="shopSubtitle">Neverness to Everness Accounts</span>
       </div>
     </div>
 
@@ -46,9 +46,9 @@
   <main class="container">
     <section class="top-layout">
       <section class="hero-card head-card">
-        <div class="hero-kicker">NTE Account Store</div>
+        <div class="hero-kicker" id="shopKicker">NTE Account Store</div>
 
-        <h2>ขายไอดี NTE<br />พร้อมส่งโดยแอดมิน</h2>
+        <h2 id="shopHeadline">ขายไอดี NTE<br />พร้อมส่งโดยแอดมิน</h2>
 
         <p>
           เลือกไอดีที่สนใจ กดดูรายละเอียดเพื่อตรวจสอบข้อมูลก่อนจอง
@@ -127,7 +127,7 @@
       <section id="accountGrid" class="grid"></section>
 
       <section id="emptyState" class="empty" style="display: none;">
-        ยังไม่มีไอดี NTE ในระบบ
+        <span id="shopEmptyText">ยังไม่มีไอดี NTE ในระบบ</span>
       </section>
     </section>
   </main>
@@ -209,10 +209,51 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
   <script src="/js/firebase-config.js"></script>
+  <script src="/js/game-config.js"></script>
   <script src="/js/shop-fingerprint.js"></script>
 
   <script>
     "use strict";
+
+    // แม่แบบร้านแบบ "ขายไอดี" — ใช้ได้กับทุกเกมที่ type = account (เกมดูจาก URL)
+    const SHOP_GAME = typeof detectCurrentGame === "function" ? detectCurrentGame() : "nte";
+
+    function shopConfig() {
+      return typeof getGameConfig === "function" ? getGameConfig(SHOP_GAME) : { shortName: "NTE", name: "NTE", theme: {} };
+    }
+
+    function svgText(value) {
+      return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // ชื่อร้าน/ข้อความ/สี ตาม config ของเกม (NTE ได้ค่าเดิมทุกตัว)
+    function applyShopIdentity() {
+      const cfg = shopConfig();
+      const short = cfg.shortName || cfg.name;
+      document.title = "BubbleShop | " + short + " Accounts";
+      document.body.setAttribute("data-game", SHOP_GAME);
+      const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+      setText("shopBrandMark", short);
+      setText("shopSubtitle", (cfg.subtitle || cfg.name) + (cfg.subtitle ? "" : " Accounts"));
+      setText("shopKicker", short + " Account Store");
+      setText("shopEmptyText", "ยังไม่มีไอดี " + short + " ในระบบ");
+      const headline = document.getElementById("shopHeadline");
+      if (headline) {
+        headline.textContent = "ขายไอดี " + short;
+        headline.appendChild(document.createElement("br"));
+        headline.appendChild(document.createTextNode("พร้อมส่งโดยแอดมิน"));
+      }
+      const theme = cfg.theme || {};
+      const root = document.documentElement;
+      if (theme["--accent"]) root.style.setProperty("--pink", theme["--accent"]);
+      if (theme["--primary-light"]) root.style.setProperty("--cyan", theme["--primary-light"]);
+      if (typeof enterGameShop === "function") enterGameShop(SHOP_GAME);
+    }
+
+    applyShopIdentity();
+    if (typeof loadGameRegistry === "function") {
+      loadGameRegistry().then(applyShopIdentity);
+    }
 
     const COLLECTION_ITEMS = "items";
     const COLLECTION_ORDERS = "orders";
@@ -231,8 +272,8 @@
           <rect width="960" height="540" fill="#10101c"/>
           <circle cx="160" cy="80" r="180" fill="#ff5fb7" opacity="0.25"/>
           <circle cx="820" cy="120" r="220" fill="#54e7ff" opacity="0.22"/>
-          <text x="50%" y="46%" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="72" font-weight="900" fill="url(#g)">NTE</text>
-          <text x="50%" y="58%" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="28" fill="#ffffff" opacity="0.75">Neverness to Everness Account</text>
+          <text x="50%" y="46%" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="72" font-weight="900" fill="url(#g)">${svgText(shopConfig().shortName || "")}</text>
+          <text x="50%" y="58%" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="28" fill="#ffffff" opacity="0.75">${svgText((shopConfig().subtitle || shopConfig().name) + "")}</text>
         </svg>
       `);
 
@@ -348,7 +389,7 @@
 
     function listenAccounts() {
       state.unsubscribe = nteDb.collection(COLLECTION_ITEMS)
-        .where("game", "==", "nte")
+        .where("game", "==", SHOP_GAME)
         .onSnapshot(
           (snapshot) => {
             state.allAccounts = snapshot.docs
@@ -760,7 +801,7 @@
           });
 
           transaction.set(orderRef, {
-            game: "nte",
+            game: SHOP_GAME,
             type: "nte_account",
             accountId: account.id,
             facebook: fb,
